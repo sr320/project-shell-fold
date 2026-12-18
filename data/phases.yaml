@@ -17,19 +17,24 @@ phases:
     title: Fold the viral proteome
     status: not_started
     note: >-
-      slurm/01_fold_viral_proteome.sbatch, now on klone ckpt-all with an a40. ESMFold over
-      the 116 unique proteins (max 1,878 aa, 20 over 700 aa), then LocalColabFold AF2 on
-      anything under the pLDDT 75 cutoff. Small enough that preemption barely matters.
+      slurm/01_fold_viral_proteome.sbatch, on klone ckpt-all with an a40. ESMFold over the
+      116 unique proteins (max 1,878 aa, 20 over 700 aa), then LocalColabFold AF2 on anything
+      under the pLDDT 75 cutoff. Small enough that preemption barely matters, but it is
+      re-enterable anyway: a rerun skips proteins already folded. Needs the Apptainer images,
+      built on a login node.
   - id: "2"
     title: Domains, Foldseek and fold-family calls
     status: not_started
     note: >-
       slurm/02_domains_and_foldseek.sbatch. Merizo splits the 20 long viral proteins and the
       346 held oyster proteins into domains; GPU Foldseek searches every viral structure and
-      domain against PDB, AFDB50, BFVD and CATH50. BFVD matters most: it is the viral fold
+      domain against BFVD, PDB, CATH50 and AFDB50. BFVD matters most: it is the viral fold
       database, and a malacoherpesvirus protein with no sequence relatives may still land on
-      a herpesvirus fold. The output is a fold-family call per viral protein, and that call
-      is what makes the fold-matched co-folding arm possible. The panel is frozen here.
+      a herpesvirus fold. It is also the smallest, so a disk-constrained run can take it
+      alone - the job skips any database that is absent and says so. Each of the eight
+      searches is guarded and writes atomically, so a requeue costs at most the search in
+      flight. The output is a fold-family call per viral protein, and that call is what makes
+      the fold-matched arm possible. The panel is frozen here.
   - id: "3"
     title: Pair design and bundle
     status: in_progress

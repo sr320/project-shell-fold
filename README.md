@@ -131,12 +131,33 @@ most common way this fails.
    python3 scripts/00_fetch_and_triage.py
    ```
 
-3. **Phases 1 and 2** — chained, on klone:
+3. **Phases 1 and 2.** Two things must happen on a **login** node first, because
+   both need the network and ckpt compute nodes do not have it:
+
    ```bash
-   source config/klone.env
-   J1=$(sbatch --parsable slurm/01_fold_viral_proteome.sbatch)
-   J2=$(sbatch --parsable --dependency=afterok:${J1} slurm/02_domains_and_foldseek.sbatch)
+   bash containers/build_containers.sh      # Apptainer images, skips what exists
    ```
+   ```bash
+   bash scripts/fetch_foldseek_dbs.sh bfvd pdb cath50
+   ```
+   The database fetch is tens to hundreds of GB. BFVD comes first deliberately: it is
+   the viral fold database, the reason phase 2 exists, and much the smallest. AFDB50
+   is ~1 TB and the screen works without it — phase 2 skips any database that is
+   absent and says so, so starting with BFVD alone is a reasonable choice.
+
+   Then submit the pair, chained, **from the repo root** (both jobs resolve
+   `config/klone.env` relative to `SLURM_SUBMIT_DIR`):
+   ```bash
+   mkdir -p logs && J1=$(sbatch --parsable slurm/01_fold_viral_proteome.sbatch) && sbatch --dependency=afterok:${J1} slurm/02_domains_and_foldseek.sbatch
+   ```
+   Both are re-enterable, which matters because ckpt requeues from the top: phase 1
+   skips proteins already folded, and phase 2 skips Merizo and each of the eight
+   Foldseek searches independently. Searches write to `.part` and rename, so a job
+   killed mid-search re-runs that search rather than trusting a truncated file.
+
+   Phase 2 ends by writing `viral_fold_calls.tsv`. Copy it back into
+   `results/phase2_foldseek/` here and re-run `scripts/02_pair_design.py` to fill the
+   F1 arm.
 
 4. **Phase 3 — design the arms and build the bundle**, on the laptop:
    ```bash

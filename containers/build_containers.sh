@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Build the Apptainer images in node-local /tmp, then move them to scrubbed scratch.
-# Home is 10 GB on Tillicum and GPFS does not like build locks, so neither is used here.
+# Build the Apptainer images in node-local /tmp, then move them into place.
+#
+# RUN ON A klone LOGIN NODE: building pulls from container registries and ckpt
+# compute nodes generally cannot reach the network. Build in /tmp because the home
+# quota is small enough that multi-GB layer caches fail partway through.
 set -euo pipefail
-source config/tillicum.env
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source config/klone.env
 mkdir -p "${CONTAINER_DIR}" "${APPTAINER_CACHEDIR}"
 BUILD=$(mktemp -d /tmp/shellfold-build.XXXXXX)
 trap 'rm -rf "${BUILD}"' EXIT
@@ -22,4 +26,6 @@ build foldseek_gpu.sif docker://ghcr.io/steineggerlab/foldseek:gpu
 build merizo.sif       docker://ghcr.io/psipred/merizo:latest
 
 echo "containers in ${CONTAINER_DIR}:"; ls -lh "${CONTAINER_DIR}"
-echo "NOTE: these are on /gpfs/scrubbed and are purged after 60 days. Re-run this to rebuild."
+echo
+echo "These live under /gscratch. Re-run this script to rebuild any that go missing;"
+echo "it skips images already present, so it is cheap to repeat."
