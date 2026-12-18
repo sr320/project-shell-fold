@@ -28,6 +28,15 @@ cd "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 source config/klone.env
 mkdir -p logs "${GS_PROJECT}/results/phase1_fold/pdbs" "${TMPDIR}/p1"
 
+# Fail here, not thirty minutes into a queued job, if the environment is absent.
+for _p in "${STRUCT_ENV}/bin/python" "${GS_PROJECT}/scripts/run_esmfold_batch.py"; do
+  if [[ ! -e "${_p}" ]]; then
+    echo "missing: ${_p}"
+    echo "Run 'bash scripts/build_conda_envs.sh' on a LOGIN node first."
+    exit 1
+  fi
+done
+
 VIRAL_FAA="${GS_PROJECT}/results/phase0_triage/oshv1_proteins.faa"
 [[ -s "${VIRAL_FAA}" ]] || { echo "run scripts/00_fetch_and_triage.py first"; exit 1; }
 
@@ -57,10 +66,10 @@ if [[ -s "${PLDDT_TSV}" && "${N_HAVE}" -ge "${N_WANT}" ]]; then
   echo "[1A] skip: ${N_HAVE}/${N_WANT} ESMFold structures already on disk"
 else
   echo "[1A] ESMFold over the unique viral proteome (${N_HAVE}/${N_WANT} <= ${ESMFOLD_MAX_LEN} aa done)"
-  apptainer exec --nv \
-    --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
-    "${GS_PROJECT}/containers/esmfold.sif" \
-    python3 "${GS_PROJECT}/scripts/run_esmfold_batch.py" \
+  # Conda env, not a container: no pullable esmfold image exists. Built on a login
+  # node by scripts/build_conda_envs.sh, which also caches the weights -- this node
+  # has no network and HF_HUB_OFFLINE=1 is set below.
+  "${STRUCT_ENV}/bin/python" "${GS_PROJECT}/scripts/run_esmfold_batch.py" \
       --fasta "${VIRAL_FAA}" \
       --out-dir "${GS_PROJECT}/results/phase1_fold/pdbs" \
       --summary-tsv "${GS_PROJECT}/results/phase1_fold/viral_plddt.tsv" \

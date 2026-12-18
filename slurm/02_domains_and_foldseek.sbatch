@@ -35,6 +35,15 @@ OUT="${GS_PROJECT}/results/phase2_foldseek"
   exit 1; }
 
 PDBS="${GS_PROJECT}/results/phase1_fold/pdbs"
+# Fail here rather than after the job has queued and the databases have loaded.
+for _p in "${STRUCT_ENV}/bin/python" "${MERIZO_DIR}/predict.py"; do
+  if [[ ! -e "${_p}" ]]; then
+    echo "missing: ${_p}"
+    echo "Run 'bash scripts/build_conda_envs.sh' on a LOGIN node first."
+    exit 1
+  fi
+done
+
 DOM="${GS_PROJECT}/results/phase2_foldseek/domains"
 mkdir -p "${DOM}"
 
@@ -45,10 +54,8 @@ else
   # Run inside ${DOM} so --save_domains writes domain PDBs cleanly into ${DOM}.
   (
     cd "${DOM}"
-    apptainer exec --nv \
-      --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
-      "${GS_PROJECT}/containers/merizo.sif" \
-      python3 /opt/Merizo/predict.py -d cuda -i "${PDBS}"/*.pdb \
+    # Conda env, not a container: no pullable merizo image exists.
+    "${STRUCT_ENV}/bin/python" "${MERIZO_DIR}/predict.py" -d cuda -i "${PDBS}"/*.pdb \
         --save_domains \
         > "${OUT}/merizo_domains.tsv.part"
   )
