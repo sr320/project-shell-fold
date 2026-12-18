@@ -38,8 +38,12 @@ seq = "MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQ"
 with torch.no_grad():
     out = model.infer_pdb(seq)
 plddt = [float(l[60:66]) for l in out.splitlines() if l.startswith("ATOM")]
+# ESMFold writes output["plddt"] straight into the B-factor column on a 0-1
+# scale; scripts/run_esmfold_batch.py normalizes the same way.
+mp = sum(plddt) / len(plddt)
+mp = mp * 100.0 if mp <= 1.0 else mp
 print(f"ok   folded {len(seq)} aa -> {len(out.splitlines())} PDB lines, "
-      f"mean pLDDT {sum(plddt)/len(plddt):.1f}")
+      f"mean pLDDT {mp:.1f}")
 PY
 RC=$?
 
