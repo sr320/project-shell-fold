@@ -114,17 +114,26 @@ for DB in ${DBS}; do
       [[ -e "${f}" ]] || continue
       mv -f "${f}" "${f/.partial/}"
     done
-    # Pull in anything still sitting in tmp, mapping its prefix onto ${DB}.
-    SRC="$(find "${DL_TMP}" -maxdepth 3 -type f -name '*.dbtype' \
-           ! -name '*_ss.dbtype' ! -name '*_ca.dbtype' ! -name '*_h.dbtype' \
-           ! -name '*_seq.dbtype' -printf '%p\n' 2>/dev/null | head -1)"
-    if [[ -n "${SRC}" ]]; then
-      PREFIX="${SRC%.dbtype}"; BASE="${PREFIX##*/}"
-      for f in "${PREFIX}"*; do
-        [[ -e "${f}" ]] || continue
-        TARGET="${FOLDSEEK_DB_DIR}/${DB}$(basename "${f}" | sed "s/^${BASE}//")"
-        [[ -e "${TARGET}" ]] || mv -f "${f}" "${TARGET}"
-      done
+    # Pull in whatever is still in tmp. Move the WHOLE extracted directory rather
+    # than globbing one prefix: an archive holds more than the main database (_ss,
+    # _ca, _h, _clu, _taxonomy, _seq ...), and picking the "main" .dbtype with
+    # `find | head -1` takes directory order, which can land on cath50_clu.dbtype
+    # and leave every real component behind. That is what produced a database that
+    # passed a bare existence check and was missing its header and 3Di parts.
+    SRCDIR="$(dirname "$(find "${DL_TMP}" -maxdepth 3 -type f -name '*.dbtype' \
+              -printf '%p\n' 2>/dev/null | head -1)")"
+    if [[ -d "${SRCDIR}" ]]; then
+      # The archive's own prefix is the shortest basename ending in .dbtype.
+      ARCH="$(cd "${SRCDIR}" && ls -1 *.dbtype 2>/dev/null \
+              | awk '{print length, $0}' | sort -n | head -1 | cut -d" " -f2-)"
+      ARCH="${ARCH%.dbtype}"
+      if [[ -n "${ARCH}" ]]; then
+        for f in "${SRCDIR}"/*; do
+          [[ -e "${f}" ]] || continue
+          B="$(basename "${f}")"
+          mv -f "${f}" "${FOLDSEEK_DB_DIR}/${DB}${B#${ARCH}}"
+        done
+      fi
     fi
     rm -rf "${DL_TMP}"
 
