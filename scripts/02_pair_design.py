@@ -60,9 +60,17 @@ CONTROL_ARMS = {"R1", "R2", "C", "P"}
 
 
 def tsv(path):
+    """Rows of a TSV, ignoring '#' comment lines.
+
+    positive_controls.tsv carries its provenance in a comment header -- how it was
+    generated and why titles are not trusted -- and without this the first comment
+    line is read as the header and every row comes back as nonsense.
+    """
     if not path.exists():
         return []
-    return list(csv.DictReader(io.StringIO(path.read_text()), delimiter="\t"))
+    body = "\n".join(l for l in path.read_text().splitlines()
+                     if not l.lstrip().startswith("#"))
+    return list(csv.DictReader(io.StringIO(body), delimiter="\t"))
 
 
 def modelled_seconds(tokens, k):
@@ -192,9 +200,13 @@ def main():
     if pc.exists():
         for r in tsv(pc):
             if (r.get("verified_both_chains") or "").strip() in ("1", "true", "yes"):
+                try:
+                    la, lb = int(r["chain_a_len"]), int(r["chain_b_len"])
+                except (KeyError, TypeError, ValueError):
+                    continue
                 designed["P"].append((r["chain_a_id"], r["chain_b_id"]))
-                vlen.setdefault(r["chain_a_id"], int(num(r.get("chain_a_len"), 200)))
-                plen.setdefault(r["chain_b_id"], int(num(r.get("chain_b_len"), 200)))
+                vlen.setdefault(r["chain_a_id"], la)
+                plen.setdefault(r["chain_b_id"], lb)
         designed["P"] = designed["P"][:dict((a, n) for a, _, n in ARMS)["P"]]
 
     # Cost, and trimming to fit.

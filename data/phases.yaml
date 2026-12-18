@@ -36,10 +36,11 @@ phases:
     note: >-
       scripts/02_pair_design.py sizes six arms against an A40 runtime prior and reports
       wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming
-      on Tillicum is gone. Current design: 2,388 seed-1 pairs, 145 A40-hours, about 4.5 h wall
-      across 32 array tasks. scripts/build_bundle.py then writes the self-contained campaign
-      directory. Still missing: fold-family calls (F1 arm is empty until phase 2) and verified
-      positive controls in data/positive_controls.tsv.
+      on Tillicum is gone. Current design: 2,406 seed-1 pairs, 145 A40-hours, about 4.5 h wall
+      across 32 array tasks, of which the 18 positive controls cost under one. Controls stand
+      at 50% only because F1 is still empty; they settle near 31% once phase 2 fills it.
+      scripts/build_bundle.py then writes the self-contained campaign directory. Still missing:
+      the fold-family calls that F1 depends on.
   - id: "4"
     title: MSAs, off-cluster
     status: not_started
@@ -84,10 +85,12 @@ open_decisions:
     reference predates the microvariants that drive current POMS mortality, so a target
     found only in the reference may not be the one that matters in the field.
   - >-
-    Which solved complexes to use as positive controls. data/positive_controls.tsv is empty,
-    and without verified entries there is nothing to calibrate a true interface against -
-    only what noise looks like. Each candidate has to be opened and checked to contain both
-    partners, because deposit titles lie.
+    Whether 18 positive controls is enough, and whether the axes they miss matter. The set is
+    built and verified by scripts/verify_positive_controls.py against the RCSB API, and 12 of
+    the 18 are herpesvirus complexes. But apoptosis is represented only by baculovirus
+    p35:caspase-3, and autophagy and dna_sensing not at all: the viral complexes on those axes
+    are nearly all protein-plus-short-peptide, and a bound BH3 peptide is not the two-domain
+    interface this screen looks for. Those axes may have to be called without a matched control.
   - >-
     Whether the fold-matched arm should be built from BFVD hits alone or from all four
     databases. BFVD is the viral database and the most specific, but the oyster-facing

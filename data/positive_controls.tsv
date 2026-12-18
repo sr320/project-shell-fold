@@ -1,17 +1,32 @@
-# Positive controls: solved complexes re-folded at identical settings.
+# Positive controls: solved virus-host complexes, re-folded at identical settings.
 #
-# These are the only arm that says what a TRUE interface scores in this pipeline.
-# The negative arms (random, shuffled) can only say what noise looks like, and a
-# threshold needs both ends.
+# These are the only arm that says what a TRUE interface scores here. The negative
+# arms can only say what noise looks like, and a threshold needs both ends.
 #
-# verified_both_chains MUST be checked by opening the entry, not by reading its
-# title. Deposit titles lie: PDB 3FPT is titled as an Evasin-1/CCL3 complex but the
-# deposit contains only Evasin-1. Exclude model-derived depositions too.
+# GENERATED AND VERIFIED by scripts/verify_positive_controls.py against the RCSB
+# data API -- never from deposit titles, which lie (PDB 3FPT is titled as an
+# Evasin-1/CCL3 complex but contains only Evasin-1). Every row below was opened
+# and confirmed to be an experimental structure holding two protein entities, one
+# viral and one not, both with sequences, within the token cap.
 #
-# Pick host-pathogen or immune-signalling complexes of the same character as the
-# screen: a viral immunomodulator bound to a host immune protein. Chain sequences
-# go into results/phase0_triage/ as extra FASTA entries, keyed by chain_a_id/chain_b_id.
-#
-# Leave this file with no verified rows and 02_pair_design.py will say so loudly
-# rather than quietly running a campaign that cannot be calibrated.
-pdb_id	chain_a_id	chain_a_len	chain_b_id	chain_b_len	description	verified_both_chains
+# Sequences are in data/positive_controls.faa, keyed by chain_a_id/chain_b_id.
+# Set verified_both_chains to 0 to drop a row without deleting it.
+pdb_id	axis	chain_a_id	chain_a_len	chain_b_id	chain_b_len	viral_organism	host_organism	method	description	verified_both_chains
+3CL3	irf_nfkb	PC_3CL3_1	183	PC_3CL3_2	130	Human gammaherpesvirus 8	Homo sapiens	X-RAY DIFFRACTION	ORF K13 + NF-kappa-B essential modulator	1
+3D2U	recognition	PC_3D2U_1	281	PC_3D2U_2	99	Human herpesvirus 5	Homo sapiens	X-RAY DIFFRACTION	UL18 protein + Beta-2-microglobulin	1
+6LSA	entry_adhesion	PC_6LSA_2	311	PC_6LSA_1	109	Bovine alphaherpesvirus 1	Bos taurus	X-RAY DIFFRACTION	Envelope glycoprotein D + Nectin cell adhesion molecule 1	1
+4JO8	recognition	PC_4JO8_1	269	PC_4JO8_2	157	Murid herpesvirus 1	Mus musculus	X-RAY DIFFRACTION	M157 + Killer cell lectin-like receptor 8	1
+1JMA	traf_tnf	PC_1JMA_1	167	PC_1JMA_2	290	Human herpesvirus 1	Homo sapiens	X-RAY DIFFRACTION	HERPESVIRUS ENTRY MEDIATOR + GLYCOPROTEIN D	1
+2NZ1	recognition	PC_2NZ1_1	382	PC_2NZ1_2	76	Murid herpesvirus 4	Homo sapiens	X-RAY DIFFRACTION	Hypothetical protein GAMMAHV.M3 + Small inducible cytokine A2	1
+2WY3	recognition	PC_2WY3_2	158	PC_2WY3_1	319	HUMAN HERPESVIRUS 5 STRAIN AD169	HOMO SAPIENS	X-RAY DIFFRACTION	UNCHARACTERIZED PROTEIN UL16 + MHC CLASS I POLYPEPTIDE-RELATED SEQUENCE B	1
+5X5W	entry_adhesion	PC_5X5W_1	402	PC_5X5W_2	107	Suid herpesvirus 1	Sus scrofa	X-RAY DIFFRACTION	GD + Nectin-1	1
+4G59	recognition	PC_4G59_2	321	PC_4G59_1	205	Murid herpesvirus 1	Mus musculus	X-RAY DIFFRACTION	M152 protein + Retinoic acid early-inducible protein 1-gamma	1
+3SKU	entry_adhesion	PC_3SKU_1	285	PC_3SKU_2	319	Human herpesvirus 1	Homo sapiens	X-RAY DIFFRACTION	Glycoprotein D + Poliovirus receptor-related protein 1	1
+3U82	entry_adhesion	PC_3U82_1	291	PC_3U82_2	317	Human herpesvirus 1	Homo sapiens	X-RAY DIFFRACTION	Envelope glycoprotein D + Poliovirus receptor-related protein 1	1
+4MYW	entry_adhesion	PC_4MYW_1	294	PC_4MYW_2	331	Human herpesvirus 2	Homo sapiens	X-RAY DIFFRACTION	Envelope glycoprotein D + Poliovirus receptor-related protein 1	1
+2FFK	recognition	PC_2FFK_1	242	PC_2FFK_2	69	Rabbitpox virus	Homo sapiens	SOLUTION NMR	rabbitpox encoded CC chemokine inhibitor + Small inducible cytokine A4	1
+11BC	chaperone	PC_11BC_2	116	PC_11BC_1	391	Human immunodeficiency virus 1	Homo sapiens	ELECTRON MICROSCOPY	Protein Rev + Nucleosome assembly protein 1-like 1	1
+2FUN	apoptosis	PC_2FUN_1	298	PC_2FUN_2	258	Autographa californica nucleopolyhedrovirus	Homo sapiens	X-RAY DIFFRACTION	Early 35 kDa protein + caspase-8	1
+1I4E	apoptosis	PC_1I4E_1	299	PC_1I4E_2	258	Autographa californica nucleopolyhedrovirus	Homo sapiens	X-RAY DIFFRACTION	Early 35 kDa protein + Caspase-8	1
+3JBA	chaperone	PC_3JBA_3	478	PC_3JBA_1	115	Human papillomavirus type 16	Mus musculus	ELECTRON MICROSCOPY	Major capsid protein L1 + H16.U4 antibody light chain	1
+2B5L	ubiquitin	PC_2B5L_2	222	PC_2B5L_1	1140	Simian virus 5	Homo sapiens	X-RAY DIFFRACTION	Nonstructural protein V + damage-specific DNA binding protein 1	1

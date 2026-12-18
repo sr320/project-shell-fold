@@ -79,6 +79,9 @@ def main():
         seqs.update(read_fasta(P0 / f))
     dom = REPO / "results" / "phase2_foldseek" / "domains.faa"
     seqs.update(read_fasta(dom))
+    # Positive-control chains are committed rather than derived from a phase, since
+    # they come from the PDB and not from either proteome.
+    seqs.update(read_fasta(REPO / "data" / "positive_controls.faa"))
 
     seeds = ["1"] + [s for s in a.replicate_seeds.split(",") if s.strip()]
     runs, used_chains, missing = [], set(), set()
@@ -118,7 +121,9 @@ def main():
     if pc.exists():
         shutil.copy2(pc, out / "manifest" / "controls_provenance.tsv")
 
-    for s in SRC.glob("scripts/*"):
+    for s in sorted(SRC.glob("scripts/*")):
+        if not s.is_file() or s.name.startswith("."):
+            continue          # skip __pycache__ and editor droppings
         shutil.copy2(s, out / "scripts" / s.name)
         if s.suffix in (".sh", ".slurm"):
             os.chmod(out / "scripts" / s.name, 0o755)

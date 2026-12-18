@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-18T13:17:15+00:00",
- "commit": "df43924",
+ "generated_at": "2026-12-18T13:32:37+00:00",
+ "commit": "f359261",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -17,10 +17,10 @@
   "boltz_version": "2.2.1",
   "preemptible": true,
   "array_tasks": 32,
-  "gpu_hours_planned": 144.7,
+  "gpu_hours_planned": 145.5,
   "wall_hours_estimate": 4.5,
-  "unique_chains": 691,
-  "msa_hours_estimate": 17,
+  "unique_chains": 727,
+  "msa_hours_estimate": 18,
   "cofold_max_tokens": 1400,
   "plddt_cutoff": 75.0,
   "fallback_cluster": "UW Hyak Tillicum (gpu-h200, 100 free GPU-hours)"
@@ -48,7 +48,7 @@
    "id": "3",
    "title": "Pair design and bundle",
    "status": "in_progress",
-   "note": "scripts/02_pair_design.py sizes six arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 2,388 seed-1 pairs, 145 A40-hours, about 4.5 h wall across 32 array tasks. scripts/build_bundle.py then writes the self-contained campaign directory. Still missing: fold-family calls (F1 arm is empty until phase 2) and verified positive controls in data/positive_controls.tsv."
+   "note": "scripts/02_pair_design.py sizes six arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 2,406 seed-1 pairs, 145 A40-hours, about 4.5 h wall across 32 array tasks, of which the 18 positive controls cost under one. Controls stand at 50% only because F1 is still empty; they settle near 31% once phase 2 fills it. scripts/build_bundle.py then writes the self-contained campaign directory. Still missing: the fold-family calls that F1 depends on."
   },
   {
    "id": "4",
@@ -77,7 +77,7 @@
  ],
  "open_decisions": [
   "Whether to add OsHV-1 microvariant genomes alongside the NC_005881.2 reference. The reference predates the microvariants that drive current POMS mortality, so a target found only in the reference may not be the one that matters in the field.",
-  "Which solved complexes to use as positive controls. data/positive_controls.tsv is empty, and without verified entries there is nothing to calibrate a true interface against - only what noise looks like. Each candidate has to be opened and checked to contain both partners, because deposit titles lie.",
+  "Whether 18 positive controls is enough, and whether the axes they miss matter. The set is built and verified by scripts/verify_positive_controls.py against the RCSB API, and 12 of the 18 are herpesvirus complexes. But apoptosis is represented only by baculovirus p35:caspase-3, and autophagy and dna_sensing not at all: the viral complexes on those axes are nearly all protein-plus-short-peptide, and a bound BH3 peptide is not the two-domain interface this screen looks for. Those axes may have to be called without a matched control.",
   "Whether the fold-matched arm should be built from BFVD hits alone or from all four databases. BFVD is the viral database and the most specific, but the oyster-facing surface of a viral protein may look like a host fold instead.",
   "Whether rna_sensing can enter the screen at all. It is the axis poly(I:C) acts on and the reason this project connects to the lab's priming work, yet all 12 matched genes are over 700 aa and reach the screen only as Merizo domains.",
   "Whether a hit needs an expression gate before it becomes a candidate. The sea louse work found its round-1 flagship was not expressed at the relevant stage; the oyster equivalent would be OsHV-1 transcriptomic data over the course of infection.",
@@ -482,13 +482,13 @@
     "arm": "P",
     "label": "Positive control",
     "definition": "solved PDB complexes re-folded, as positive controls",
-    "pairs": 0,
-    "gpu_hours": 0.0,
-    "mean_tokens": 0.0
+    "pairs": 18,
+    "gpu_hours": 0.79,
+    "mean_tokens": 538.0
    }
   ],
-  "total_pairs": 2388,
-  "total_gpu_hours": 144.7,
+  "total_pairs": 2406,
+  "total_gpu_hours": 145.5,
   "measured": false
  },
  "campaign": null,

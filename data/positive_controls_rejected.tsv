@@ -1,0 +1,65 @@
+# Candidates opened and REJECTED, with the reason. Kept so the
+# exclusions are auditable rather than invisible.
+pdb_id	reason
+1CP3	no viral entity (organisms: ['Homo sapiens'])
+4ODJ	only 1 polymer entity in the deposit
+4UCA	every entity is viral; no host partner
+4UCB	every entity is viral; no host partner
+4UC6	every entity is viral; no host partner
+4UC7	every entity is viral; no host partner
+9N36	every entity is viral; no host partner
+9ECV	a partner is only 3 aa; under the 50 aa floor this is a peptide, not a folded chain
+9ED2	a partner is only 3 aa; under the 50 aa floor this is a peptide, not a folded chain
+6NPP	every entity is viral; no host partner
+4J6G	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+4RWS	every entity is viral; no host partner
+6XMN	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+8YNF	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+1ILP	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+1ILQ	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+5W1V	a partner is only 9 aa; under the 50 aa floor this is a peptide, not a folded chain
+3AM8	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens', None, None])
+2ESV	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens', None, None, 'Homo sapiens', 'Homo sapiens'])
+2X4R	a partner is only 9 aa; under the 50 aa floor this is a peptide, not a folded chain
+2X4T	a partner is only 9 aa; under the 50 aa floor this is a peptide, not a folded chain
+5VMO	a partner is only 26 aa; under the 50 aa floor this is a peptide, not a folded chain
+8SM5	a partner is only 18 aa; under the 50 aa floor this is a peptide, not a folded chain
+5AJJ	a partner is only 34 aa; under the 50 aa floor this is a peptide, not a folded chain
+5FCG	a partner is only 26 aa; under the 50 aa floor this is a peptide, not a folded chain
+2WH6	a partner is only 26 aa; under the 50 aa floor this is a peptide, not a folded chain
+7QTW	a partner is only 34 aa; under the 50 aa floor this is a peptide, not a folded chain
+5B1Z	a partner is only 23 aa; under the 50 aa floor this is a peptide, not a folded chain
+4UF3	a partner is only 26 aa; under the 50 aa floor this is a peptide, not a folded chain
+7CUT	a partner is only 5 aa; under the 50 aa floor this is a peptide, not a folded chain
+3RC5	a partner is only 8 aa; under the 50 aa floor this is a peptide, not a folded chain
+6B5B	no viral entity (organisms: ['Mus musculus', 'Mus musculus', 'Legionella pneumophila'])
+7JYA	a partner is only 11 aa; under the 50 aa floor this is a peptide, not a folded chain
+9A1I	no experimental method (computed model?)
+9A1J	no experimental method (computed model?)
+7UKN	a partner is only 13 aa; under the 50 aa floor this is a peptide, not a folded chain
+3I8C	no viral entity (organisms: ['Homo sapiens', 'HOMO SAPIENS'])
+3I7H	a partner is only 14 aa; under the 50 aa floor this is a peptide, not a folded chain
+3I7K	a partner is only 14 aa; under the 50 aa floor this is a peptide, not a folded chain
+3DVU	a partner is only 26 aa; under the 50 aa floor this is a peptide, not a folded chain
+3BL2	a partner is only 19 aa; under the 50 aa floor this is a peptide, not a folded chain
+5VAX	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens'])
+5VAU	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens'])
+4MI8	a partner is only 26 aa; under the 50 aa floor this is a peptide, not a folded chain
+5VAY	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens'])
+9TW2	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens'])
+9TW3	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens', 'Homo sapiens'])
+4CO6	every entity is viral; no host partner
+7EV8	every entity is viral; no host partner
+5YVQ	every entity is viral; no host partner
+9IVX	every entity is viral; no host partner
+8B8V	every entity is viral; no host partner
+6U1X	every entity is viral; no host partner
+5C26	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+5C27	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+3MVH	no viral entity (organisms: ['Homo sapiens'])
+3OCB	no viral entity (organisms: ['Homo sapiens'])
+3MV5	no viral entity (organisms: ['Homo sapiens', None])
+3OW4	no viral entity (organisms: ['Homo sapiens', None])
+3QKK	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+3QKL	no viral entity (organisms: ['Homo sapiens', 'Homo sapiens'])
+2FIN	duplicate of a complex already kept
