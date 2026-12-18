@@ -69,15 +69,25 @@ for DB in ${DBS}; do
 
   if [[ ! -e "${RAW}" ]]; then
     echo "[${DB}] downloading ${NAME} ($(approx_size "${DB}"))"
+    # Give every attempt its OWN tmp dir and delete it first. foldseek's `databases`
+    # resumes into whatever it finds there, so a zero-byte tarball left by a failed
+    # run (a DNS failure leaves exactly that) is treated as a complete download and
+    # piped straight into tar, which then reports "gzip: stdin: unexpected end of
+    # file". That looks like a corrupt mirror and is really just stale local state,
+    # and it persists across retries until the tmp dir is cleared -- so clear it.
+    DL_TMP="${TMPDIR}/foldseek_dl/${DB}"
+    rm -rf "${DL_TMP}"
+    mkdir -p "${DL_TMP}"
     # Download into .partial and rename, so an interrupted transfer is never mistaken
     # for a finished database on the next run.
-    if ! ${FS} databases "${NAME}" "${RAW}.partial" "${TMPDIR}/foldseek_dl"; then
+    if ! ${FS} databases "${NAME}" "${RAW}.partial" "${DL_TMP}"; then
       echo "[${DB}] download FAILED."
       echo "       If foldseek says the name is unknown, this build's catalogue predates"
       echo "       it -- check 'foldseek databases' for the current list. BFVD is recent."
       continue
     fi
     for f in "${RAW}.partial"*; do mv -f "${f}" "${f/.partial/}"; done
+    rm -rf "${DL_TMP}"
   else
     echo "[${DB}] raw database already present"
   fi
