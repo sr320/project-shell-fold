@@ -406,7 +406,7 @@
     `<tr><td>Card</td><td>A40 48 GB · preemptible</td></tr>` +
     `<tr><td>GPU time planned</td><td>${planned ? fmt(planned, 0) + " A40-h" : "not sized"}</td></tr>` +
     `<tr><td>Wall clock, ${fmt(C.array_tasks)} tasks</td><td>${C.wall_hours_estimate ? "~" + fmt(C.wall_hours_estimate, 1) + " h" : "—"}</td></tr>` +
-    `<tr><td><b>MSAs, off-cluster</b></td><td><b>${C.msa_hours_estimate ? "~" + fmt(C.msa_hours_estimate) + " h" : "—"}</b><br><span class="muted">${fmt(C.unique_chains)} unique chains</span></td></tr>` +
+    `<tr><td><b>MSAs, off-cluster</b></td><td><b>${C.msa_hours_estimate ? "~" + fmt(C.msa_hours_estimate) + " h" : "—"}</b>${C.unique_chains ? `<br><span class="muted">${fmt(C.unique_chains)} unique chains</span>` : ""}</td></tr>` +
     `<tr><td>Token cap per construct</td><td>${fmt(C.cofold_max_tokens)}</td></tr>` +
     `</tbody></table>` +
     `<p class="sub" style="margin-top:10px">Checkpoint GPU time is free — the account only sets preemption order — so the campaign is sized by the science rather than by an allowance. The price is that jobs requeue every 8–9 hours whether or not anyone preempts them, which is why the runner is strided, skip-if-done and write-then-rename.</p>` +
