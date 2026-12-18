@@ -44,12 +44,27 @@ else
     || { echo "FAILED: torch"; exit 1; }
 fi
 
-for mod in transformers accelerate; do
-  if "${PY}" -c "import ${mod}" 2>/dev/null; then echo "have ${mod}"; else
-    echo "installing ${mod}"
-    "${PIP}" install --no-cache-dir "${mod}" || { echo "FAILED: ${mod}"; exit 1; }
-  fi
-done
+# transformers MUST be pinned below 5: transformers>=5 requires torch>=2.6 and,
+# when it finds an older torch, DISABLES the PyTorch backend and carries on. Nothing
+# fails -- EsmForProteinFolding still imports, because the class object exists -- but
+# no model can be built, and from_pretrained dies much later. ESMFold support has
+# been stable in the 4.x line since 4.25, so pinning is cheaper and safer here than
+# replacing a working CUDA torch build.
+if "${PY}" -c "import transformers, sys; sys.exit(0 if transformers.__version__[0]=='4' else 1)" 2>/dev/null; then
+  echo "have transformers $(${PY} -c 'import transformers; print(transformers.__version__)')"
+else
+  echo "installing transformers<5 (>=5 would disable the torch backend)"
+  "${PIP}" install --no-cache-dir "transformers<5" || { echo "FAILED: transformers"; exit 1; }
+fi
+if "${PY}" -c "import accelerate" 2>/dev/null; then echo "have accelerate"; else
+  "${PIP}" install --no-cache-dir accelerate || { echo "FAILED: accelerate"; exit 1; }
+fi
+
+# Refuse to go further if transformers cannot actually see torch.
+if ! "${PY}" -c "from transformers.utils import is_torch_available; raise SystemExit(0 if is_torch_available() else 1)"; then
+  echo "FAILED: transformers has the torch backend disabled; no model can be built."
+  exit 1
+fi
 
 # ESMFold's transformers path needs these two at import time.
 for mod in einops scipy; do
@@ -84,7 +99,7 @@ PY
 # ---------------------------------------------------------------- verify
 echo
 echo "=== verification ==="
-"${PY}" - <<'PY'
+HF_HOME="${HF_HOME}" "${PY}" - <<'PY'
 import importlib, sys
 ok = True
 for m in ("torch", "transformers", "einops", "scipy"):
@@ -93,15 +108,38 @@ for m in ("torch", "transformers", "einops", "scipy"):
         print(f"  ok   {m} {getattr(mod, '__version__', '')}")
     except Exception as e:
         print(f"  FAIL {m}: {e}"); ok = False
+
+# Importing EsmForProteinFolding proves nothing: the class exists even when
+# transformers has disabled its torch backend, which is exactly how a broken env
+# passed this check before. Test the backend, then actually build the model.
+from transformers.utils import is_torch_available
+if is_torch_available():
+    print("  ok   transformers torch backend enabled")
+else:
+    print("  FAIL transformers torch backend DISABLED -- no model can be built")
+    sys.exit(1)
+
 try:
     from transformers import EsmForProteinFolding
-    print("  ok   EsmForProteinFolding importable")
+    m = EsmForProteinFolding.from_pretrained("facebook/esmfold_v1", low_cpu_mem_usage=True)
+    n = sum(p.numel() for p in m.parameters())
+    print(f"  ok   ESMFold model loaded ({n/1e6:.0f}M parameters)")
 except Exception as e:
-    print(f"  FAIL EsmForProteinFolding: {e}"); ok = False
+    print(f"  FAIL ESMFold load: {type(e).__name__}: {e}"); ok = False
 sys.exit(0 if ok else 1)
 PY
 VERIFY=$?
-[[ -f "${MERIZO_DIR}/predict.py" ]] && echo "  ok   Merizo predict.py" || { echo "  FAIL Merizo predict.py"; VERIFY=1; }
+# A file existing says nothing about whether it can run. Compile it and resolve its
+# imports in the env that will actually execute it.
+if "${PY}" -c "
+import sys, py_compile
+sys.path.insert(0, '${MERIZO_DIR}')
+py_compile.compile('${MERIZO_DIR}/predict.py', doraise=True)
+import torch, numpy
+print('  ok   Merizo predict.py compiles; torch+numpy resolve')
+" 2>&1 | tail -3; then :; else
+  echo "  FAIL Merizo predict.py"; VERIFY=1
+fi
 
 echo
 if (( VERIFY == 0 )); then
