@@ -94,14 +94,37 @@ for DB in ${DBS}; do
     mkdir -p "${DL_TMP}"
     # Download into .partial and rename, so an interrupted transfer is never mistaken
     # for a finished database on the next run.
-    if ! ${FS} databases "${NAME}" "${RAW}.partial" "${DL_TMP}"; then
-      echo "[${DB}] download FAILED."
-      echo "       If foldseek says the name is unknown, this build's catalogue predates"
-      echo "       it -- check 'foldseek databases' for the current list. BFVD is recent."
+    ${FS} databases "${NAME}" "${RAW}.partial" "${DL_TMP}" || true
+
+    # Do NOT trust that exit status. `foldseek databases` returns 0 even when it has
+    # moved nothing at all. The BFVD tarball unpacks into a nested bfvd_foldseekdb/
+    # directory while this build's catalogue script expects the files flat at
+    # <tmp>/bfvd, so every internal mvdb matches nothing, finishes in 0ms, and the
+    # command reports success having produced only a .version marker. Check for the
+    # actual database file instead, and recover it from wherever tar really put it.
+    if [[ ! -s "${RAW}.partial" ]]; then
+      echo "[${DB}] foldseek reported success but produced no database; recovering"
+      # The real database is the file named <something> that has a .dbtype sibling.
+      SRC="$(find "${DL_TMP}" -maxdepth 3 -type f -name '*.dbtype' \
+             ! -name '*_ss.dbtype' ! -name '*_ca.dbtype' ! -name '*_h.dbtype' \
+             -printf '%p\n' 2>/dev/null | head -1)"
+      if [[ -z "${SRC}" ]]; then
+        echo "[${DB}] download FAILED: no database found under ${DL_TMP}"
+        continue
+      fi
+      PREFIX="${SRC%.dbtype}"
+      for f in "${PREFIX}"*; do
+        mv -f "${f}" "${FOLDSEEK_DB_DIR}/$(basename "${f/${PREFIX##*/}/${DB}}")"
+      done
+    else
+      for f in "${RAW}.partial"*; do mv -f "${f}" "${f/.partial/}"; done
+    fi
+    rm -rf "${DL_TMP}"
+
+    if [[ ! -s "${RAW}" ]]; then
+      echo "[${DB}] FAILED: ${RAW} still missing after recovery; skipping"
       continue
     fi
-    for f in "${RAW}.partial"*; do mv -f "${f}" "${f/.partial/}"; done
-    rm -rf "${DL_TMP}"
   else
     echo "[${DB}] raw database already present"
   fi
