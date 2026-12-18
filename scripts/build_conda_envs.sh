@@ -34,13 +34,30 @@ PY="${ENV_DIR}/bin/python"
 PIP="${ENV_DIR}/bin/pip"
 
 # ---------------------------------------------------------------- torch + transformers
-# cu121 matches the driver on the a40/a100 ckpt nodes. Installing the CUDA build on
-# a login node is fine: nothing here needs a GPU present, only the right wheel.
-if "${PY}" -c "import torch" 2>/dev/null; then
+# torch MUST be >= 2.6, and this is not a preference. transformers refuses
+# torch.load below 2.6 (a CVE mitigation) unless the checkpoint is safetensors, and
+# facebook/esmfold_v1 publishes only pytorch_model.bin -- verified against the Hub
+# API, there is no safetensors variant. On torch 2.5 the model download succeeds and
+# the load raises, which is a slow way to discover a version floor.
+#
+# cu124 is the CUDA build for torch 2.6+. CUDA 12.x minor-version compatibility means
+# any 12.x runtime runs on a driver >= 525, so this is safe on the a40 ckpt nodes.
+# Installing on a login node with no GPU is fine; only the wheel matters here, and
+# the GPU itself is exercised by the test job rather than assumed.
+TORCH_OK=$("${PY}" -c "
+try:
+    import torch
+    v = tuple(int(x) for x in torch.__version__.split('+')[0].split('.')[:2])
+    print('yes' if v >= (2, 6) else 'old')
+except Exception:
+    print('no')" 2>/dev/null)
+if [[ "${TORCH_OK}" == "yes" ]]; then
   echo "have torch $(${PY} -c 'import torch; print(torch.__version__)')"
 else
-  echo "installing torch (cu121) -- several GB"
-  "${PIP}" install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu121 \
+  [[ "${TORCH_OK}" == "old" ]] && echo "torch present but < 2.6; upgrading (transformers requires it)"
+  echo "installing torch >= 2.6 (cu124) -- several GB"
+  "${PIP}" install --no-cache-dir --upgrade "torch>=2.6" \
+    --index-url https://download.pytorch.org/whl/cu124 \
     || { echo "FAILED: torch"; exit 1; }
 fi
 
