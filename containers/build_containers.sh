@@ -21,11 +21,20 @@ BUILD=$(mktemp -d /tmp/shellfold-build.XXXXXX)
 trap 'rm -rf "${BUILD}"' EXIT
 export APPTAINER_CACHEDIR APPTAINER_TMPDIR="${BUILD}"
 
+# Login nodes report nproc=384 but cap the user at ulimit -u 1024 processes.
+# mksquashfs spawns one thread per visible CPU, so an unconstrained build dies with
+# "FATAL ERROR: Failed to create thread" after the image has already downloaded --
+# which looks like a registry problem and is not one. Pinning CPU affinity makes
+# mksquashfs see a handful of cores and behave.
+NPROC_LIMIT="${BUILD_CPUS:-8}"
+RUN=(taskset -c "0-$((NPROC_LIMIT - 1))")
+command -v taskset >/dev/null || RUN=()
+
 FAILED=()
 build () {  # name, uri
   if [[ -s "${CONTAINER_DIR}/$1" ]]; then echo "have $1"; return 0; fi
   echo "building $1 from $2"
-  if apptainer build "${BUILD}/$1" "$2"; then
+  if "${RUN[@]}" apptainer build "${BUILD}/$1" "$2"; then
     mv "${BUILD}/$1" "${CONTAINER_DIR}/$1"
     echo "  ok $1"
   else
