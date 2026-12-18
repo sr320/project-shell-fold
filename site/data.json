@@ -1,0 +1,504 @@
+{
+ "generated_at": "2026-12-18T12:56:56+00:00",
+ "commit": "fc0fdd7",
+ "repo_url": "https://github.com/sr320/project-shell-fold",
+ "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
+ "gannet_available": true,
+ "virus": "Ostreid herpesvirus 1",
+ "host": "Magallana (Crassostrea) gigas",
+ "oshv1_accession": "NC_005881.2",
+ "gigas_accession": "GCF_963853765.1",
+ "compute": {
+  "cluster": "UW Hyak Tillicum",
+  "account": "srlab",
+  "partition": "gpu-h200",
+  "gpu": "NVIDIA H200 141 GB HBM3",
+  "boltz_version": "2.2.1",
+  "gpu_hour_budget": 100.0,
+  "gpu_hours_planned": 79.5,
+  "cofold_max_tokens": 1400,
+  "call_ipsae_min": 0.7,
+  "call_ifplddt_min": 78.0,
+  "plddt_cutoff": 75.0
+ },
+ "phases": [
+  {
+   "id": "0",
+   "title": "Fetch and triage",
+   "status": "done",
+   "note": "scripts/00_fetch_and_triage.py, run locally 2026-12-18. OsHV-1 NC_005881.2 gives 127 CDS which collapse to 116 unique proteins once the 11 inverted-repeat copies (ORF1-4, ORF116-122) are merged. All 116 carry the product name \"ORFnn\" and nothing else: the reference has no functional annotation to screen on, which is the reason this project starts with folding rather than sequence. Oyster side: GCF_963853765.1 (xbMagGiga1.1, RS_2024_06), 51,045 proteins mapped through the RefSeq feature table onto 26,073 genes, longest isoform per gene. The declared host panel matches 598 foldable genes across 12 axes plus 346 held over 700 aa for domain splitting in phase 2."
+  },
+  {
+   "id": "1",
+   "title": "Fold the viral proteome",
+   "status": "not_started",
+   "note": "slurm/01_fold_viral_proteome.sbatch on one H200. ESMFold over the 116 unique proteins (max 1,878 aa, 20 over 700 aa), then LocalColabFold AF2 on anything under the pLDDT 75 cutoff. Small enough to run on a MIG slice. This is the only phase whose cost is certain."
+  },
+  {
+   "id": "2",
+   "title": "Domains, Foldseek and fold-family calls",
+   "status": "not_started",
+   "note": "slurm/02_domains_and_foldseek.sbatch. Merizo splits both the 20 long viral proteins and the 346 held oyster proteins into domains; GPU Foldseek searches every viral structure and domain against PDB, AFDB50, BFVD and CATH50. BFVD matters most here: it is the viral fold database, and a malacoherpesvirus protein with no sequence relatives may still land on a herpesvirus fold. The output is a fold-family call per viral protein, and that call is what makes the fold-matched co-folding arm possible. The panel is frozen at this commit."
+  },
+  {
+   "id": "3",
+   "title": "Co-folding benchmark and sizing",
+   "status": "not_started",
+   "note": "slurm/03_cofold_benchmark.sbatch on the debug QOS. About 60 pairs spanning the length range, timed, to fit seconds against combined residue count. scripts/02_pair_design.py then sizes the campaign to the 100 free GPU-hours on srlab and writes the arm table. Nothing in the campaign is submitted before this number exists; the provisional estimate of roughly 90 s per pair and about 4,000 runs is an assumption until the benchmark replaces it."
+  },
+  {
+   "id": "4",
+   "title": "Co-folding campaign",
+   "status": "not_started",
+   "note": "slurm/04_cofold_campaign.sbatch, Boltz-2 at seed 1 across five arms: fold-matched, axis-matched, a random viral-by-background grid, a random sample of panel pairs, and shuffled viral-chain controls. The grid is a grid rather than a sample so alignments are paid per chain and intervals can be clustered on viral chains."
+  },
+  {
+   "id": "5",
+   "title": "Calibration and calling",
+   "status": "not_started",
+   "note": "scripts/03_score_cofolds.py. Thresholds are re-derived here against this project's own shuffled and depth-matched random arms rather than carried over from the sea louse work: the call rule is one PAE-family metric and one pLDDT-family metric, ipSAE and interface pLDDT, with pDockQ2 reported alongside. Buried surface area is never thresholded. slurm/05_cofold_replication.sbatch then re-runs every hit and an arm-matched set of non-hits at seeds 2 and 3; the primary call stays seed 1, and the extra seeds act only as a stability filter."
+  },
+  {
+   "id": "6",
+   "title": "Priming targets",
+   "status": "not_started",
+   "note": "scripts/04_rank_priming_targets.py. Each stable hit is turned into a priming hypothesis: which oyster axis the virus engages, whether engagement looks like suppression or dependence, and what a hatchery could do about it in seed or broodstock. A hit on an axis upstream of a neutralised effector is a reason NOT to prime that axis, and those are recorded too."
+  }
+ ],
+ "open_decisions": [
+  "Whether to add OsHV-1 microvariant genomes alongside the NC_005881.2 reference. The reference predates the microvariants that drive current POMS mortality, so a target found only in the reference may not be the one that matters in the field.",
+  "Whether the fold-matched arm should be built from BFVD hits alone or from all four databases. BFVD is the viral database and the most specific, but the oyster-facing surface of a viral protein may look like a host fold instead.",
+  "How to treat the 11 inverted-repeat ORFs. They are folded once, but a protein present in two copies may be dosed differently in infection, which matters for a priming target.",
+  "Whether rna_sensing can enter the screen at all. It is the axis poly(I:C) acts on and the reason this project connects to the lab's priming work, yet all 12 matched genes are over 700 aa and reach the screen only as Merizo domains. If domain splitting fails there, the poly(I:C) link cannot be tested by co-folding.",
+  "Whether a hit needs an expression gate before it becomes a candidate. The sea louse work found its round-1 flagship was not expressed at the relevant stage; the oyster equivalent would be OsHV-1 transcriptomic data over the course of infection."
+ ],
+ "phase0": {
+  "summary": {
+   "oshv1_accession": "NC_005881.2",
+   "oshv1_cds_features": 127,
+   "oshv1_unique_proteins": 116,
+   "oshv1_repeat_collapsed": 11,
+   "oshv1_unannotated": 116,
+   "oshv1_max_len_aa": 1878,
+   "oshv1_median_len_aa": 310,
+   "oshv1_needs_domain_split": 20,
+   "gigas_accession": "GCF_963853765.1",
+   "gigas_genes": 26073,
+   "host_panel_proteins": 598,
+   "host_panel_held_for_domains": 346,
+   "host_background_chains": 48,
+   "host_axes": 12,
+   "naive_all_vs_all_pairs": 3024468,
+   "panel_pairs_before_fold_matching": 69368
+  },
+  "viral_length_hist": [
+   {
+    "label": "0-100",
+    "lo": 0,
+    "hi": 100,
+    "total": 5,
+    "split": 0
+   },
+   {
+    "label": "100-200",
+    "lo": 100,
+    "hi": 200,
+    "total": 23,
+    "split": 0
+   },
+   {
+    "label": "200-300",
+    "lo": 200,
+    "hi": 300,
+    "total": 28,
+    "split": 0
+   },
+   {
+    "label": "300-500",
+    "lo": 300,
+    "hi": 500,
+    "total": 27,
+    "split": 0
+   },
+   {
+    "label": "500-800",
+    "lo": 500,
+    "hi": 800,
+    "total": 15,
+    "split": 2
+   },
+   {
+    "label": "800-1.2k",
+    "lo": 800,
+    "hi": 1200,
+    "total": 12,
+    "split": 12
+   },
+   {
+    "label": "1.2k+",
+    "lo": 1200,
+    "hi": 4000,
+    "total": 6,
+    "split": 6
+   }
+  ],
+  "axes": [
+   {
+    "id": "dna_sensing",
+    "label": "Cytosolic DNA sensing",
+    "n": 20,
+    "held": 0,
+    "why": "OsHV-1 is a dsDNA virus replicating in the nucleus; the cGAS-STING axis is the first thing it has to blind. C. gigas carries a functional STING and a cGAS-like enzyme, and STING agonism is directly primable.",
+    "example": "cyclic GMP-AMP synthase-like receptor 2"
+   },
+   {
+    "id": "tlr_signaling",
+    "label": "TLR / MyD88 signalling",
+    "n": 38,
+    "held": 74,
+    "why": "The oyster TLR repertoire is expanded and is what poly(I:C) and other priming agents actually engage. A viral protein binding here would explain why a primed animal still gets sick.",
+    "example": "toll-like receptor 4 precursor"
+   },
+   {
+    "id": "irf_nfkb",
+    "label": "IRF and NF-kB transcription control",
+    "n": 12,
+    "held": 8,
+    "why": "Where nearly every DNA virus intervenes, and the convergence point of the priming response. Blocking it is how a virus wins against an already-primed host.",
+    "example": "NF-kappa-B inhibitor zeta"
+   },
+   {
+    "id": "traf_tnf",
+    "label": "TRAF adaptors and TNF-family signalling",
+    "n": 59,
+    "held": 2,
+    "why": "The adaptor layer between receptor and transcription factor, and heavily duplicated in C. gigas. A cheap place for a virus to insert a decoy.",
+    "example": "TNF receptor-associated factor 6"
+   },
+   {
+    "id": "apoptosis",
+    "label": "Apoptosis and IAP control",
+    "n": 94,
+    "held": 8,
+    "why": "C. gigas has one of the largest IAP repertoires known, and apoptosis is the main cell-autonomous defence against OsHV-1. Herpesviruses routinely carry apoptosis modulators with no sequence similarity to anything.",
+    "example": "baculoviral IAP repeat-containing protein 7-like"
+   },
+   {
+    "id": "autophagy",
+    "label": "Autophagy",
+    "n": 18,
+    "held": 7,
+    "why": "An antiviral route in bivalves and a common herpesvirus target; also primable with well-characterised small molecules.",
+    "example": "ubiquitin-like modifier-activating enzyme ATG7"
+   },
+   {
+    "id": "rna_sensing",
+    "label": "dsRNA sensing and RNAi",
+    "n": 0,
+    "held": 12,
+    "why": "The axis poly(I:C) is a direct agonist of. If OsHV-1 engages it, the lab's own priming result -- real metabolic and thermal effects, neutral field survival -- has a mechanistic explanation worth testing.",
+    "example": ""
+   },
+   {
+    "id": "ubiquitin",
+    "label": "Ubiquitin / proteasome",
+    "n": 120,
+    "held": 112,
+    "why": "Herpesvirus RING and deubiquitinase modules degrade host restriction factors. These are fold-recognisable even when sequence identity is nil, which is the whole premise of phase 1.",
+    "example": "E3 ubiquitin-protein ligase TRIM36-like"
+   },
+   {
+    "id": "recognition",
+    "label": "Lectins and humoral recognition",
+    "n": 110,
+    "held": 2,
+    "why": "The oyster's pattern-recognition front line, and massively expanded. Viral decoys here would blunt recognition before any signalling starts.",
+    "example": "fibrinogen C domain-containing protein 1-B"
+   },
+   {
+    "id": "entry_adhesion",
+    "label": "Entry, adhesion and membrane traffic",
+    "n": 90,
+    "held": 115,
+    "why": "Receptor engagement is the step a hatchery could in principle block outright, and the one with the least evidence in this system.",
+    "example": "protocadherin Fat 1"
+   },
+   {
+    "id": "antiviral_effector",
+    "label": "Antiviral effectors",
+    "n": 12,
+    "held": 0,
+    "why": "The downstream business end: if the virus neutralises an effector directly, priming upstream of it will not help, which is a negative result worth having.",
+    "example": "deoxynucleoside triphosphate triphosphohydrolase SAMHD1"
+   },
+   {
+    "id": "chaperone",
+    "label": "Heat-shock and chaperone machinery",
+    "n": 41,
+    "held": 6,
+    "why": "The axis the lab's temperature-hardening work already moves. A viral protein that depends on, or sequesters, an oyster chaperone links the two hardening programmes to one mechanism.",
+    "example": "heat shock protein 68-like"
+   }
+  ],
+  "longest_viral": [
+   {
+    "protein_id": "YP_024639.1",
+    "orf": "ORF100",
+    "length_aa": 1878,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024567.1",
+    "orf": "ORF22",
+    "length_aa": 1632,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024591.1",
+    "orf": "ORF47",
+    "length_aa": 1412,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024568.1",
+    "orf": "ORF23",
+    "length_aa": 1272,
+    "copies": 1,
+    "strand": "-",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024616.1",
+    "orf": "ORF77",
+    "length_aa": 1264,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024643.1",
+    "orf": "ORF104",
+    "length_aa": 1203,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024552.1",
+    "orf": "ORF7",
+    "length_aa": 1181,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024617.1",
+    "orf": "ORF78",
+    "length_aa": 1151,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024593.1",
+    "orf": "ORF49",
+    "length_aa": 1138,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024606.1",
+    "orf": "ORF66",
+    "length_aa": 1130,
+    "copies": 1,
+    "strand": "-",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024556.1",
+    "orf": "ORF11",
+    "length_aa": 1095,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   },
+   {
+    "protein_id": "YP_024602.1",
+    "orf": "ORF59",
+    "length_aa": 1080,
+    "copies": 1,
+    "strand": "+",
+    "needs_domain_split": 1
+   }
+  ],
+  "repeat_pairs": [
+   {
+    "protein_id": "YP_024547.1",
+    "orf": "ORF1",
+    "length_aa": 148,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024548.1",
+    "orf": "ORF2",
+    "length_aa": 167,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024549.1",
+    "orf": "ORF3",
+    "length_aa": 254,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024550.1",
+    "orf": "ORF4",
+    "length_aa": 349,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024658.1",
+    "orf": "ORF116",
+    "length_aa": 256,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024659.1",
+    "orf": "ORF117",
+    "length_aa": 371,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024660.1",
+    "orf": "ORF118",
+    "length_aa": 222,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024661.1",
+    "orf": "ORF119",
+    "length_aa": 192,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024662.1",
+    "orf": "ORF120",
+    "length_aa": 76,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024663.1",
+    "orf": "ORF121",
+    "length_aa": 215,
+    "copies": 2
+   },
+   {
+    "protein_id": "YP_024664.1",
+    "orf": "ORF122",
+    "length_aa": 384,
+    "copies": 2
+   }
+  ],
+  "from_snapshot": false
+ },
+ "axes_why": {
+  "dna_sensing": "OsHV-1 is a dsDNA virus replicating in the nucleus; the cGAS-STING axis is the first thing it has to blind. C. gigas carries a functional STING and a cGAS-like enzyme, and STING agonism is directly primable.",
+  "tlr_signaling": "The oyster TLR repertoire is expanded and is what poly(I:C) and other priming agents actually engage. A viral protein binding here would explain why a primed animal still gets sick.",
+  "irf_nfkb": "Where nearly every DNA virus intervenes, and the convergence point of the priming response. Blocking it is how a virus wins against an already-primed host.",
+  "traf_tnf": "The adaptor layer between receptor and transcription factor, and heavily duplicated in C. gigas. A cheap place for a virus to insert a decoy.",
+  "apoptosis": "C. gigas has one of the largest IAP repertoires known, and apoptosis is the main cell-autonomous defence against OsHV-1. Herpesviruses routinely carry apoptosis modulators with no sequence similarity to anything.",
+  "autophagy": "An antiviral route in bivalves and a common herpesvirus target; also primable with well-characterised small molecules.",
+  "rna_sensing": "The axis poly(I:C) is a direct agonist of. If OsHV-1 engages it, the lab's own priming result -- real metabolic and thermal effects, neutral field survival -- has a mechanistic explanation worth testing.",
+  "ubiquitin": "Herpesvirus RING and deubiquitinase modules degrade host restriction factors. These are fold-recognisable even when sequence identity is nil, which is the whole premise of phase 1.",
+  "recognition": "The oyster's pattern-recognition front line, and massively expanded. Viral decoys here would blunt recognition before any signalling starts.",
+  "entry_adhesion": "Receptor engagement is the step a hatchery could in principle block outright, and the one with the least evidence in this system.",
+  "antiviral_effector": "The downstream business end: if the virus neutralises an effector directly, priming upstream of it will not help, which is a negative result worth having.",
+  "chaperone": "The axis the lab's temperature-hardening work already moves. A viral protein that depends on, or sequesters, an oyster chaperone links the two hardening programmes to one mechanism."
+ },
+ "fold": null,
+ "foldseek": null,
+ "sizing": {
+  "where": "local",
+  "arms": [
+   {
+    "arm": "F1",
+    "label": "Fold-matched",
+    "definition": "viral x host panel, fold-family matched from phase 2",
+    "pairs": 0,
+    "gpu_hours": 0.0,
+    "mean_tokens": 0.0
+   },
+   {
+    "arm": "F2",
+    "label": "Axis-matched",
+    "definition": "viral x host panel, axis-matched but not fold-matched",
+    "pairs": 1000,
+    "gpu_hours": 42.05,
+    "mean_tokens": 719.0
+   },
+   {
+    "arm": "R1",
+    "label": "Random grid",
+    "definition": "grid: 48 viral chains x 16 background host genes",
+    "pairs": 688,
+    "gpu_hours": 23.65,
+    "mean_tokens": 640.0
+   },
+   {
+    "arm": "R2",
+    "label": "Random panel sample",
+    "definition": "random sample of all viral x panel pairs",
+    "pairs": 200,
+    "gpu_hours": 8.24,
+    "mean_tokens": 713.0
+   },
+   {
+    "arm": "C",
+    "label": "Shuffled control",
+    "definition": "shuffled viral chain against a panel partner",
+    "pairs": 150,
+    "gpu_hours": 5.58,
+    "mean_tokens": 678.0
+   }
+  ],
+  "total_pairs": 2038,
+  "total_gpu_hours": 79.5,
+  "measured": false
+ },
+ "campaign": null,
+ "calibration": null,
+ "priming": null,
+ "sources": [
+  {
+   "what": "OsHV-1 reference NC_005881.2",
+   "found": true
+  },
+  {
+   "what": "Pacific oyster assembly GCF_963853765.1",
+   "found": true
+  },
+  {
+   "what": "BFVD viral fold database (phase 2 target)",
+   "found": true
+  }
+ ],
+ "totals": {
+  "viral_proteins": 116,
+  "viral_unannotated": 116,
+  "host_genes": 26073,
+  "panel": 598,
+  "panel_held": 346,
+  "all_vs_all": 3024468,
+  "structures_done": 0,
+  "phases_done": 1,
+  "phases": 7,
+  "in_progress": []
+ }
+}

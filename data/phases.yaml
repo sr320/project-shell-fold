@@ -1,0 +1,93 @@
+# Where each phase stands, shown on the dashboard.
+# status: done | in_progress | not_started | blocked. Edit `note` and `status` as work moves.
+phases:
+  - id: "0"
+    title: Fetch and triage
+    status: done
+    note: >-
+      scripts/00_fetch_and_triage.py, run locally 2026-12-18. OsHV-1 NC_005881.2 gives 127 CDS
+      which collapse to 116 unique proteins once the 11 inverted-repeat copies (ORF1-4,
+      ORF116-122) are merged. All 116 carry the product name "ORFnn" and nothing else: the
+      reference has no functional annotation to screen on, which is the reason this project
+      starts with folding rather than sequence. Oyster side: GCF_963853765.1 (xbMagGiga1.1,
+      RS_2024_06), 51,045 proteins mapped through the RefSeq feature table onto 26,073 genes,
+      longest isoform per gene. The declared host panel matches 598 foldable genes across 12
+      axes plus 346 held over 700 aa for domain splitting in phase 2.
+  - id: "1"
+    title: Fold the viral proteome
+    status: not_started
+    note: >-
+      slurm/01_fold_viral_proteome.sbatch on one H200. ESMFold over the 116 unique proteins
+      (max 1,878 aa, 20 over 700 aa), then LocalColabFold AF2 on anything under the pLDDT 75
+      cutoff. Small enough to run on a MIG slice. This is the only phase whose cost is
+      certain.
+  - id: "2"
+    title: Domains, Foldseek and fold-family calls
+    status: not_started
+    note: >-
+      slurm/02_domains_and_foldseek.sbatch. Merizo splits both the 20 long viral proteins and
+      the 346 held oyster proteins into domains; GPU Foldseek searches every viral structure
+      and domain against PDB, AFDB50, BFVD and CATH50. BFVD matters most here: it is the
+      viral fold database, and a malacoherpesvirus protein with no sequence relatives may
+      still land on a herpesvirus fold. The output is a fold-family call per viral protein,
+      and that call is what makes the fold-matched co-folding arm possible. The panel is
+      frozen at this commit.
+  - id: "3"
+    title: Co-folding benchmark and sizing
+    status: not_started
+    note: >-
+      slurm/03_cofold_benchmark.sbatch on the debug QOS. About 60 pairs spanning the length
+      range, timed, to fit seconds against combined residue count. scripts/02_pair_design.py
+      then sizes the campaign to the 100 free GPU-hours on srlab and writes the arm table.
+      Nothing in the campaign is submitted before this number exists; the provisional
+      estimate of roughly 90 s per pair and about 4,000 runs is an assumption until the
+      benchmark replaces it.
+  - id: "4"
+    title: Co-folding campaign
+    status: not_started
+    note: >-
+      slurm/04_cofold_campaign.sbatch, Boltz-2 at seed 1 across five arms: fold-matched,
+      axis-matched, a random viral-by-background grid, a random sample of panel pairs, and
+      shuffled viral-chain controls. The grid is a grid rather than a sample so alignments
+      are paid per chain and intervals can be clustered on viral chains.
+  - id: "5"
+    title: Calibration and calling
+    status: not_started
+    note: >-
+      scripts/03_score_cofolds.py. Thresholds are re-derived here against this project's own
+      shuffled and depth-matched random arms rather than carried over from the sea louse work:
+      the call rule is one PAE-family metric and one pLDDT-family metric, ipSAE and interface
+      pLDDT, with pDockQ2 reported alongside. Buried surface area is never thresholded.
+      slurm/05_cofold_replication.sbatch then re-runs every hit and an arm-matched set of
+      non-hits at seeds 2 and 3; the primary call stays seed 1, and the extra seeds act only
+      as a stability filter.
+  - id: "6"
+    title: Priming targets
+    status: not_started
+    note: >-
+      scripts/04_rank_priming_targets.py. Each stable hit is turned into a priming hypothesis:
+      which oyster axis the virus engages, whether engagement looks like suppression or
+      dependence, and what a hatchery could do about it in seed or broodstock. A hit on an
+      axis upstream of a neutralised effector is a reason NOT to prime that axis, and those
+      are recorded too.
+open_decisions:
+  - >-
+    Whether to add OsHV-1 microvariant genomes alongside the NC_005881.2 reference. The
+    reference predates the microvariants that drive current POMS mortality, so a target
+    found only in the reference may not be the one that matters in the field.
+  - >-
+    Whether the fold-matched arm should be built from BFVD hits alone or from all four
+    databases. BFVD is the viral database and the most specific, but the oyster-facing
+    surface of a viral protein may look like a host fold instead.
+  - >-
+    How to treat the 11 inverted-repeat ORFs. They are folded once, but a protein present in
+    two copies may be dosed differently in infection, which matters for a priming target.
+  - >-
+    Whether rna_sensing can enter the screen at all. It is the axis poly(I:C) acts on and the
+    reason this project connects to the lab's priming work, yet all 12 matched genes are over
+    700 aa and reach the screen only as Merizo domains. If domain splitting fails there, the
+    poly(I:C) link cannot be tested by co-folding.
+  - >-
+    Whether a hit needs an expression gate before it becomes a candidate. The sea louse work
+    found its round-1 flagship was not expressed at the relevant stage; the oyster equivalent
+    would be OsHV-1 transcriptomic data over the course of infection.

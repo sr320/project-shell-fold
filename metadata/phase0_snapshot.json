@@ -1,0 +1,335 @@
+{
+ "summary": {
+  "oshv1_accession": "NC_005881.2",
+  "oshv1_cds_features": 127,
+  "oshv1_unique_proteins": 116,
+  "oshv1_repeat_collapsed": 11,
+  "oshv1_unannotated": 116,
+  "oshv1_max_len_aa": 1878,
+  "oshv1_median_len_aa": 310,
+  "oshv1_needs_domain_split": 20,
+  "gigas_accession": "GCF_963853765.1",
+  "gigas_genes": 26073,
+  "host_panel_proteins": 598,
+  "host_panel_held_for_domains": 346,
+  "host_background_chains": 48,
+  "host_axes": 12,
+  "naive_all_vs_all_pairs": 3024468,
+  "panel_pairs_before_fold_matching": 69368
+ },
+ "viral_length_hist": [
+  {
+   "label": "0-100",
+   "lo": 0,
+   "hi": 100,
+   "total": 5,
+   "split": 0
+  },
+  {
+   "label": "100-200",
+   "lo": 100,
+   "hi": 200,
+   "total": 23,
+   "split": 0
+  },
+  {
+   "label": "200-300",
+   "lo": 200,
+   "hi": 300,
+   "total": 28,
+   "split": 0
+  },
+  {
+   "label": "300-500",
+   "lo": 300,
+   "hi": 500,
+   "total": 27,
+   "split": 0
+  },
+  {
+   "label": "500-800",
+   "lo": 500,
+   "hi": 800,
+   "total": 15,
+   "split": 2
+  },
+  {
+   "label": "800-1.2k",
+   "lo": 800,
+   "hi": 1200,
+   "total": 12,
+   "split": 12
+  },
+  {
+   "label": "1.2k+",
+   "lo": 1200,
+   "hi": 4000,
+   "total": 6,
+   "split": 6
+  }
+ ],
+ "axes": [
+  {
+   "id": "dna_sensing",
+   "label": "Cytosolic DNA sensing",
+   "n": 20,
+   "held": 0,
+   "why": "OsHV-1 is a dsDNA virus replicating in the nucleus; the cGAS-STING axis is the first thing it has to blind. C. gigas carries a functional STING and a cGAS-like enzyme, and STING agonism is directly primable.",
+   "example": "cyclic GMP-AMP synthase-like receptor 2"
+  },
+  {
+   "id": "tlr_signaling",
+   "label": "TLR / MyD88 signalling",
+   "n": 38,
+   "held": 74,
+   "why": "The oyster TLR repertoire is expanded and is what poly(I:C) and other priming agents actually engage. A viral protein binding here would explain why a primed animal still gets sick.",
+   "example": "toll-like receptor 4 precursor"
+  },
+  {
+   "id": "irf_nfkb",
+   "label": "IRF and NF-kB transcription control",
+   "n": 12,
+   "held": 8,
+   "why": "Where nearly every DNA virus intervenes, and the convergence point of the priming response. Blocking it is how a virus wins against an already-primed host.",
+   "example": "NF-kappa-B inhibitor zeta"
+  },
+  {
+   "id": "traf_tnf",
+   "label": "TRAF adaptors and TNF-family signalling",
+   "n": 59,
+   "held": 2,
+   "why": "The adaptor layer between receptor and transcription factor, and heavily duplicated in C. gigas. A cheap place for a virus to insert a decoy.",
+   "example": "TNF receptor-associated factor 6"
+  },
+  {
+   "id": "apoptosis",
+   "label": "Apoptosis and IAP control",
+   "n": 94,
+   "held": 8,
+   "why": "C. gigas has one of the largest IAP repertoires known, and apoptosis is the main cell-autonomous defence against OsHV-1. Herpesviruses routinely carry apoptosis modulators with no sequence similarity to anything.",
+   "example": "baculoviral IAP repeat-containing protein 7-like"
+  },
+  {
+   "id": "autophagy",
+   "label": "Autophagy",
+   "n": 18,
+   "held": 7,
+   "why": "An antiviral route in bivalves and a common herpesvirus target; also primable with well-characterised small molecules.",
+   "example": "ubiquitin-like modifier-activating enzyme ATG7"
+  },
+  {
+   "id": "rna_sensing",
+   "label": "dsRNA sensing and RNAi",
+   "n": 0,
+   "held": 12,
+   "why": "The axis poly(I:C) is a direct agonist of. If OsHV-1 engages it, the lab's own priming result -- real metabolic and thermal effects, neutral field survival -- has a mechanistic explanation worth testing.",
+   "example": ""
+  },
+  {
+   "id": "ubiquitin",
+   "label": "Ubiquitin / proteasome",
+   "n": 120,
+   "held": 112,
+   "why": "Herpesvirus RING and deubiquitinase modules degrade host restriction factors. These are fold-recognisable even when sequence identity is nil, which is the whole premise of phase 1.",
+   "example": "E3 ubiquitin-protein ligase TRIM36-like"
+  },
+  {
+   "id": "recognition",
+   "label": "Lectins and humoral recognition",
+   "n": 110,
+   "held": 2,
+   "why": "The oyster's pattern-recognition front line, and massively expanded. Viral decoys here would blunt recognition before any signalling starts.",
+   "example": "fibrinogen C domain-containing protein 1-B"
+  },
+  {
+   "id": "entry_adhesion",
+   "label": "Entry, adhesion and membrane traffic",
+   "n": 90,
+   "held": 115,
+   "why": "Receptor engagement is the step a hatchery could in principle block outright, and the one with the least evidence in this system.",
+   "example": "protocadherin Fat 1"
+  },
+  {
+   "id": "antiviral_effector",
+   "label": "Antiviral effectors",
+   "n": 12,
+   "held": 0,
+   "why": "The downstream business end: if the virus neutralises an effector directly, priming upstream of it will not help, which is a negative result worth having.",
+   "example": "deoxynucleoside triphosphate triphosphohydrolase SAMHD1"
+  },
+  {
+   "id": "chaperone",
+   "label": "Heat-shock and chaperone machinery",
+   "n": 41,
+   "held": 6,
+   "why": "The axis the lab's temperature-hardening work already moves. A viral protein that depends on, or sequesters, an oyster chaperone links the two hardening programmes to one mechanism.",
+   "example": "heat shock protein 68-like"
+  }
+ ],
+ "longest_viral": [
+  {
+   "protein_id": "YP_024639.1",
+   "orf": "ORF100",
+   "length_aa": 1878,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024567.1",
+   "orf": "ORF22",
+   "length_aa": 1632,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024591.1",
+   "orf": "ORF47",
+   "length_aa": 1412,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024568.1",
+   "orf": "ORF23",
+   "length_aa": 1272,
+   "copies": 1,
+   "strand": "-",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024616.1",
+   "orf": "ORF77",
+   "length_aa": 1264,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024643.1",
+   "orf": "ORF104",
+   "length_aa": 1203,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024552.1",
+   "orf": "ORF7",
+   "length_aa": 1181,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024617.1",
+   "orf": "ORF78",
+   "length_aa": 1151,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024593.1",
+   "orf": "ORF49",
+   "length_aa": 1138,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024606.1",
+   "orf": "ORF66",
+   "length_aa": 1130,
+   "copies": 1,
+   "strand": "-",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024556.1",
+   "orf": "ORF11",
+   "length_aa": 1095,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  },
+  {
+   "protein_id": "YP_024602.1",
+   "orf": "ORF59",
+   "length_aa": 1080,
+   "copies": 1,
+   "strand": "+",
+   "needs_domain_split": 1
+  }
+ ],
+ "repeat_pairs": [
+  {
+   "protein_id": "YP_024547.1",
+   "orf": "ORF1",
+   "length_aa": 148,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024548.1",
+   "orf": "ORF2",
+   "length_aa": 167,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024549.1",
+   "orf": "ORF3",
+   "length_aa": 254,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024550.1",
+   "orf": "ORF4",
+   "length_aa": 349,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024658.1",
+   "orf": "ORF116",
+   "length_aa": 256,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024659.1",
+   "orf": "ORF117",
+   "length_aa": 371,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024660.1",
+   "orf": "ORF118",
+   "length_aa": 222,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024661.1",
+   "orf": "ORF119",
+   "length_aa": 192,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024662.1",
+   "orf": "ORF120",
+   "length_aa": 76,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024663.1",
+   "orf": "ORF121",
+   "length_aa": 215,
+   "copies": 2
+  },
+  {
+   "protein_id": "YP_024664.1",
+   "orf": "ORF122",
+   "length_aa": 384,
+   "copies": 2
+  }
+ ]
+}

@@ -1,0 +1,199 @@
+# The oyster side of the screen.
+#
+# A herpesvirus with 116 unique proteins cannot be co-folded against 26,073 oyster
+# proteins: that is 3.0 million pairs, and the whole srlab allocation buys a few
+# thousand. The denominator has to be chosen on a stated rule, before any folding,
+# or an enrichment over background means nothing. (This is the lesson of Caligus
+# round 1, where a sequence-picked shortlist passed at 1.58% against 1.25% for
+# random pairs: p = 0.65, and the selection had bought nothing.)
+#
+# So the host side is a declared panel of axes a malacoherpesvirus has to engage,
+# matched on NCBI product names and gene symbols. Every axis is listed here before
+# phase 0 runs, and the panel is frozen at the phase-2 commit. scripts/01_build_host_panel.py
+# writes the matched table; nothing is added to it by hand afterwards.
+#
+# `why` is the reason the axis is in the screen at all, and is carried through to
+# the priming-target table in phase 5: it is the sentence that has to be true for a
+# hit on this axis to suggest a priming strategy.
+
+axes:
+  - id: dna_sensing
+    max_members: 40
+    label: Cytosolic DNA sensing
+    why: >-
+      OsHV-1 is a dsDNA virus replicating in the nucleus; the cGAS-STING axis is the
+      first thing it has to blind. C. gigas carries a functional STING and a cGAS-like
+      enzyme, and STING agonism is directly primable.
+    symbols: [CGAS, STING1, STING, TMEM173, DDX41, IFI16, ZBP1, MB21D1]
+    keywords:
+      - "stimulator of interferon"
+      - "cyclic GMP-AMP"
+      - "DDX41"
+      - "Z-DNA binding"
+
+  - id: tlr_signaling
+    max_members: 80
+    label: TLR / MyD88 signalling
+    why: >-
+      The oyster TLR repertoire is expanded and is what poly(I:C) and other priming
+      agents actually engage. A viral protein binding here would explain why a primed
+      animal still gets sick.
+    symbols: [MYD88, IRAK1, IRAK4, TOLLIP, TICAM1, TRIF, SARM1]
+    keywords:
+      - "toll-like receptor"
+      - "myeloid differentiation primary response"
+      - "interleukin-1 receptor-associated kinase"
+      - "TIR domain"
+
+  - id: irf_nfkb
+    max_members: 40
+    label: IRF and NF-kB transcription control
+    why: >-
+      Where nearly every DNA virus intervenes, and the convergence point of the
+      priming response. Blocking it is how a virus wins against an already-primed host.
+    symbols: [IRF1, IRF2, IRF8, REL, RELA, NFKB1, NFKBIA, IKBKB, CHUK, TBK1, IKBKE]
+    keywords:
+      - "interferon regulatory factor"
+      - "nuclear factor NF-kappa-B"
+      - "NF-kappa-B inhibitor"
+      - "TANK-binding kinase"
+      - "inhibitor of nuclear factor kappa"
+
+  - id: traf_tnf
+    max_members: 60
+    label: TRAF adaptors and TNF-family signalling
+    why: >-
+      The adaptor layer between receptor and transcription factor, and heavily
+      duplicated in C. gigas. A cheap place for a virus to insert a decoy.
+    symbols: [TRAF2, TRAF3, TRAF6, TNFAIP3, RIPK1]
+    keywords:
+      - "TNF receptor-associated factor"
+      - "tumor necrosis factor"
+      - "MATH domain"
+
+  - id: apoptosis
+    max_members: 110
+    label: Apoptosis and IAP control
+    why: >-
+      C. gigas has one of the largest IAP repertoires known, and apoptosis is the
+      main cell-autonomous defence against OsHV-1. Herpesviruses routinely carry
+      apoptosis modulators with no sequence similarity to anything.
+    symbols: [BIRC2, BIRC3, BIRC5, XIAP, CASP3, CASP7, CASP8, CASP9, BCL2, BAX, BAK1, BID, APAF1, AIFM1]
+    keywords:
+      - "inhibitor of apoptosis"
+      - "baculoviral IAP repeat"
+      - "caspase"
+      - "apoptosis regulator"
+      - "apoptosis-inducing factor"
+      - "BCL2"
+
+  - id: autophagy
+    max_members: 40
+    label: Autophagy
+    why: >-
+      An antiviral route in bivalves and a common herpesvirus target; also primable
+      with well-characterised small molecules.
+    symbols: [ATG5, ATG7, ATG12, ATG16L1, BECN1, MAP1LC3B, GABARAP, SQSTM1, ULK1]
+    keywords:
+      - "autophagy"
+      - "beclin"
+      - "microtubule-associated proteins 1A/1B light chain"
+      - "sequestosome"
+
+  - id: rna_sensing
+    max_members: 40
+    label: dsRNA sensing and RNAi
+    why: >-
+      The axis poly(I:C) is a direct agonist of. If OsHV-1 engages it, the lab's own
+      priming result -- real metabolic and thermal effects, neutral field survival --
+      has a mechanistic explanation worth testing.
+    symbols: [DICER1, AGO1, AGO2, DDX58, IFIH1, PRKRA, EIF2AK2, DHX58]
+    keywords:
+      - "endoribonuclease Dicer"
+      - "protein argonaute"
+      - "probable ATP-dependent RNA helicase DHX58"
+      - "interferon-induced helicase"
+      - "double-stranded RNA-binding"
+
+  - id: ubiquitin
+    max_members: 120
+    label: Ubiquitin / proteasome
+    why: >-
+      Herpesvirus RING and deubiquitinase modules degrade host restriction factors.
+      These are fold-recognisable even when sequence identity is nil, which is the
+      whole premise of phase 1.
+    symbols: [UBE2D1, UBE2N, USP7, USP14, CUL1, CUL3, SKP1, RNF125, TRIM25]
+    keywords:
+      - "E3 ubiquitin-protein ligase"
+      - "ubiquitin-conjugating enzyme"
+      - "ubiquitin carboxyl-terminal hydrolase"
+      - "RING finger protein"
+      - "proteasome subunit"
+      - "tripartite motif"
+
+  - id: recognition
+    max_members: 110
+    label: Lectins and humoral recognition
+    why: >-
+      The oyster's pattern-recognition front line, and massively expanded. Viral
+      decoys here would blunt recognition before any signalling starts.
+    symbols: [CLEC4E, LGALS3, FCN1, C1QBP, MBL2]
+    keywords:
+      - "lectin"
+      - "fibrinogen C domain"
+      - "complement C1q"
+      - "galectin"
+      - "peptidoglycan recognition"
+
+  - id: entry_adhesion
+    max_members: 90
+    label: Entry, adhesion and membrane traffic
+    why: >-
+      Receptor engagement is the step a hatchery could in principle block outright,
+      and the one with the least evidence in this system.
+    symbols: [ITGB1, ITGA5, CDH1, CD63, HSPG2, SDC1, LAMP1, VAMP7]
+    keywords:
+      - "integrin"
+      - "cadherin"
+      - "tetraspanin"
+      - "heparan sulfate"
+      - "laminin"
+      - "syndecan"
+
+  - id: antiviral_effector
+    max_members: 40
+    label: Antiviral effectors
+    why: >-
+      The downstream business end: if the virus neutralises an effector directly,
+      priming upstream of it will not help, which is a negative result worth having.
+    symbols: [RSAD2, MX1, MX2, OAS1, ISG15, IFI44, SAMHD1, APOBEC3A]
+    keywords:
+      - "radical S-adenosyl methionine domain-containing protein 2"
+      - "interferon-induced GTP-binding"
+      - "2'-5'-oligoadenylate synthase"
+      - "ubiquitin-like protein ISG15"
+      - "deoxynucleoside triphosphate triphosphohydrolase"
+
+  - id: chaperone
+    max_members: 50
+    label: Heat-shock and chaperone machinery
+    why: >-
+      The axis the lab's temperature-hardening work already moves. A viral protein
+      that depends on, or sequesters, an oyster chaperone links the two hardening
+      programmes to one mechanism.
+    symbols: [HSPA1A, HSPA5, HSP90AA1, HSP90B1, HSPB1, DNAJA1, CDC37]
+    keywords:
+      - "heat shock protein"
+      - "heat shock cognate"
+      - "endoplasmin"
+      - "dnaJ homolog"
+      - "cell division cycle 37"
+
+# Host proteins outside every axis are still used, as the random background arm.
+# They are drawn as a grid (a small set of host chains reused across many viral
+# chains) so that alignment cost is paid once per chain, not once per pair, and so
+# that confidence intervals can be clustered on chains rather than pairs.
+background:
+  host_chains: 48
+  viral_chains: 48
+  seed: 20261218

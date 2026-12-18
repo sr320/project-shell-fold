@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Phase 2: collapse Foldseek hits into one fold-family call per viral protein.
+
+This is the step that turns "116 proteins named ORFnn" into something a screen can be
+designed around. Each viral protein (or Merizo domain of one) gets at most one call:
+the best-scoring hit that lands in a recognised family, with the database it came from
+recorded, because where a call comes from changes how much it is worth.
+
+BFVD is weighted above the others. It is the viral fold database, so a hit there is a
+hit against another virus's structural solution to the same problem, which is a stronger
+reason to expect the oyster-facing surface to behave similarly than a generic CATH match.
+
+A call also carries `maps_to_axis`: which host panel axis a protein of this family would
+be expected to engage. That mapping is what `scripts/02_pair_design.py` uses to build the
+fold-matched arm, and it is the only place a fold call turns into a pairing decision.
+
+Inputs   results/phase2_foldseek/{fulllength,domains}_vs_{pdb,afdb50,bfvd,cath50}.tsv
+Output   results/phase2_foldseek/viral_fold_calls.tsv
+"""
+import csv
+import io
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+P0 = REPO / "results" / "phase0_triage"
+P2 = REPO / "results" / "phase2_foldseek"
+
+COLS = ["query", "target", "fident", "alnlen", "evalue", "bits",
+        "qcov", "tcov", "alntmscore", "prob", "theader"]
+
+# Database weight. A viral-fold hit is worth more than a generic one.
+DB_WEIGHT = {"bfvd": 1.25, "pdb": 1.0, "afdb50": 0.95, "cath50": 0.9}
+
+# fold family -> (header patterns, host axis it would be expected to engage).
+# The axis mapping is a hypothesis, stated here rather than invented later.
+FAMILIES = [
+    ("ring_e3_ligase",      r"RING|E3 ubiquitin|U-box|TRIM",                 "ubiquitin"),
+    ("deubiquitinase",      r"deubiquitinase|ubiquitin.{0,12}hydrolase|USP|OTU", "ubiquitin"),
+    ("bir_iap_like",        r"\bBIR\b|inhibitor of apoptosis|IAP",           "apoptosis"),
+    ("bcl2_like",           r"Bcl-2|BH3|apoptosis regulator",                "apoptosis"),
+    ("caspase_like",        r"caspase|CARD domain|peptidase C14",            "apoptosis"),
+    ("tir_domain",          r"TIR domain|Toll/interleukin",                  "tlr_signaling"),
+    ("death_fold",          r"death domain|DED |pyrin domain",               "traf_tnf"),
+    ("traf_meprin",         r"\bTRAF\b|MATH domain|meprin",                  "traf_tnf"),
+    ("ankyrin_repeat",      r"ankyrin repeat",                               "irf_nfkb"),
+    ("nucleotidyltransferase", r"nucleotidyltransferase|cGAS|OAS1|2'-5'",    "dna_sensing"),
+    ("dsrna_binding",       r"dsRNA.{0,12}binding|double-stranded RNA",      "rna_sensing"),
+    ("helicase",            r"helicase|DEAD box|DExD",                       "rna_sensing"),
+    ("lectin_fold",         r"lectin|fibrinogen|C1q|galectin",               "recognition"),
+    ("ig_like_adhesion",    r"immunoglobulin.{0,12}like|cadherin|integrin|fibronectin type III", "entry_adhesion"),
+    ("membrane_glycoprotein", r"glycoprotein|envelope|fusion protein|class I|class III", "entry_adhesion"),
+    ("chaperone_fold",      r"heat shock|chaperone|Hsp70|Hsp90|J-domain",    "chaperone"),
+    ("protease",            r"protease|peptidase|proteinase",                "ubiquitin"),
+    ("capsid_fold",         r"capsid|major capsid|portal|HK97|triplex",      ""),
+    ("polymerase_fold",     r"polymerase|primase|terminase|helicase-primase", ""),
+    ("nuclease",            r"nuclease|exonuclease|endonuclease",            ""),
+]
+COMPILED = [(name, re.compile(pat, re.I), axis) for name, pat, axis in FAMILIES]
+
+
+def rows_of(path):
+    if not path.exists():
+        return []
+    text = path.read_text()
+    # foldseek --format-output writes no header row
+    first = text.split("\n", 1)[0].split("\t")
+    has_header = first[:1] == ["query"]
+    buf = io.StringIO(text if has_header else "\t".join(COLS) + "\n" + text)
+    return list(csv.DictReader(buf, delimiter="\t"))
+
+
+def num(x, d=0.0):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return d
+
+
+def classify(header):
+    for name, pat, axis in COMPILED:
+        if pat.search(header or ""):
+            return name, axis
+    return None, None
+
+
+def main():
+    if not P2.exists():
+        sys.exit("no results/phase2_foldseek/ yet; run slurm/02_domains_and_foldseek.sbatch")
+
+    orf_of = {}
+    tri = P0 / "oshv1_triage_table.tsv"
+    if tri.exists():
+        for r in csv.DictReader(io.StringIO(tri.read_text()), delimiter="\t"):
+            orf_of[r["protein_id"]] = r["orf"]
+
+    best = {}
+    seen_any = False
+    for unit in ("fulllength", "domains"):
+        for db, weight in DB_WEIGHT.items():
+            for r in rows_of(P2 / f"{unit}_vs_{db}.tsv"):
+                seen_any = True
+                family, axis = classify(r.get("theader", ""))
+                if not family:
+                    continue
+                # A protein is identified by its accession; a Merizo domain file is
+                # named <accession>_<n>.pdb, so strip the domain suffix to group them.
+                q = re.sub(r"\.pdb$", "", r.get("query", ""))
+                prot = re.sub(r"_\d+$", "", q)
+                score = weight * (num(r.get("alntmscore")) + num(r.get("prob")))
+                prev = best.get(prot)
+                if prev is None or score > prev["score"]:
+                    best[prot] = {
+                        "protein_id": prot,
+                        "orf": orf_of.get(prot, ""),
+                        "unit": unit,
+                        "query": q,
+                        "fold_family": family,
+                        "maps_to_axis": axis,
+                        "source_db": db,
+                        "alntmscore": num(r.get("alntmscore")),
+                        "prob": num(r.get("prob")),
+                        "fident": num(r.get("fident")) * 100,
+                        "evalue": r.get("evalue", ""),
+                        "target_header": (r.get("theader") or "")[:160],
+                        "score": score,
+                    }
+
+    if not seen_any:
+        sys.exit("found no Foldseek tables; phase 2 has not produced output")
+
+    rows = sorted(best.values(), key=lambda r: -r["score"])
+    cols = ["protein_id", "orf", "unit", "query", "fold_family", "maps_to_axis",
+            "source_db", "alntmscore", "prob", "fident", "evalue", "target_header"]
+    with open(P2 / "viral_fold_calls.tsv", "w") as fh:
+        fh.write("\t".join(cols) + "\n")
+        for r in rows:
+            fh.write("\t".join(f"{r[c]:.4g}" if isinstance(r[c], float) else str(r[c])
+                               for c in cols) + "\n")
+
+    mapped = sum(1 for r in rows if r["maps_to_axis"])
+    bfvd = sum(1 for r in rows if r["source_db"] == "bfvd")
+    print(f"wrote viral_fold_calls.tsv: {len(rows)} of 116 viral proteins got a call, "
+          f"{mapped} of them map to a host axis ({bfvd} from BFVD)")
+    if mapped == 0:
+        print("  no call maps to a host axis: the fold-matched arm cannot be built and "
+              "phase 4 will run with the axis-matched arm alone.")
+
+
+if __name__ == "__main__":
+    main()

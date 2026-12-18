@@ -1,0 +1,11 @@
+# Downloaded proteomes and the gitignored results tree. Inputs come from NCBI,
+# results live on gannet; the repo carries only the small committed snapshots in
+# metadata/, which is what the Pages build reads.
+data/*.gb
+data/*.zip
+data/*.gz
+results/
+logs/
+__pycache__/
+*.pyc
+.DS_Store
