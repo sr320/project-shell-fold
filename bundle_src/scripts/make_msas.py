@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Step 0, and the long pole: one MSA per CHAIN, built OFF the cluster.
+
+Run this on your own machine, not on klone. It is CPU- and I/O-bound, and checkpoint
+jobs get throttled under filesystem load; shipping finished alignments in the bundle
+means the GPU task does nothing but fold, which is also what makes preemption cheap.
+
+Alignments are per CHAIN and reused by every pair that chain appears in, so the cost
+is set by the unique-chain count -- here ~691 -- not by the ~2,400 pairs.
+
+Budget about 30 minutes per 20-sequence batch, so ~691 chains is 17 hours or so of
+wall time. It is resumable (chains with an .a3m already present are skipped) and
+polite (a pause between batches), so run it overnight and restart it freely.
+
+MSAs are UNPAIRED, per chain. For a virus-against-host screen that is correct rather
+than a compromise: pairing algorithms match alignment rows by shared taxonomy ID, and
+no species can contribute rows to both an OsHV-1 chain and an oyster chain.
+
+Why the public ColabFold server rather than local databases: ColabFoldDB/UniRef30 is
+hundreds of GB and over a terabyte once indexed, which is ruinous on the single-spindle
+drives these lab hosts run.
+
+  python3 scripts/make_msas.py --bundle . --batch 20 --polite 3
+  ls msa/*.a3m | wc -l        # must equal the unique-chain count before you ship
+"""
+import argparse
+import csv
+import json
+import random
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SERVER = "https://api.colabfold.com"
+UA = {"User-Agent": "shell-fold-msa"}
+MAX_SEQS = 8192     # exactly what Boltz consumes; dedup happens before truncation
+
+
+def post(url, data, timeout=120):
+    req = urllib.request.Request(url, data=data.encode(), headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def get(url, timeout=120):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def read_fasta(path):
+    out, acc, chunks = {}, None, []
+    for line in Path(path).read_text().splitlines():
+        if line.startswith(">"):
+            if acc:
+                out[acc] = "".join(chunks)
+            acc, chunks = line[1:].split()[0], []
+        else:
+            chunks.append(line.strip())
+    if acc:
+        out[acc] = "".join(chunks)
+    return out
+
+
+def trim(a3m, max_seqs=MAX_SEQS):
+    """Deduplicate, then keep the first max_seqs. Roughly halves the file."""
+    kept, seen, head, n = [], set(), True, 0
+    cur_h, cur_s = None, []
+    def flush():
+        nonlocal n
+        if cur_h is None:
+            return
+        s = "".join(cur_s)
+        key = s.replace("-", "").upper()
+        if key in seen:
+            return
+        seen.add(key)
+        if n < max_seqs:
+            kept.append(cur_h)
+            kept.append(s)
+            n += 1
+    for line in a3m.splitlines():
+        if line.startswith(">"):
+            flush()
+            cur_h, cur_s = line, []
+        elif line.startswith("#"):
+            kept.append(line)
+        else:
+            cur_s.append(line)
+    flush()
+    return "\n".join(kept) + "\n"
+
+
+def submit(seq, mode="env"):
+    """Submit to the MMseqs2 server and poll until the result is ready."""
+    body = f"q=>q\n{seq}&mode={mode}"
+    out = post(f"{SERVER}/ticket/msa", body)
+    tic = json.loads(out)
+    tid = tic.get("id")
+    if not tid:
+        raise RuntimeError(f"no ticket id in {out[:200]}")
+    for _ in range(600):                       # up to ~20 min per chain
+        time.sleep(2)
+        st = json.loads(get(f"{SERVER}/ticket/{tid}")).get("status")
+        if st in ("COMPLETE", "COMPLETED"):
+            return get(f"{SERVER}/result/download/{tid}")
+        if st in ("ERROR", "UNKNOWN", "RATELIMIT"):
+            raise RuntimeError(f"server said {st}")
+    raise RuntimeError("timed out waiting for the server")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bundle", default=".")
+    ap.add_argument("--batch", type=int, default=20)
+    ap.add_argument("--polite", type=float, default=3.0)
+    ap.add_argument("--max-seqs", type=int, default=MAX_SEQS)
+    a = ap.parse_args()
+
+    bundle = Path(a.bundle)
+    msa_dir = bundle / "msa"
+    msa_dir.mkdir(parents=True, exist_ok=True)
+
+    seqs = read_fasta(bundle / "fasta" / "chains.faa")
+    reg = bundle / "manifest" / "chain_registry.tsv"
+    wanted = ([r["chain_id"] for r in csv.DictReader(open(reg), delimiter="\t")]
+              if reg.exists() else list(seqs))
+
+    todo = [c for c in wanted if c in seqs and not (msa_dir / f"{c}.a3m").exists()]
+    print(f"{len(wanted)} chains wanted, {len(wanted) - len(todo)} already have an MSA, "
+          f"{len(todo)} to fetch")
+    if not todo:
+        print("nothing to do")
+        return
+
+    est = (len(todo) / max(1, a.batch)) * 0.5
+    print(f"estimated ~{est:.1f} h. Resumable: re-run this any time.\n")
+
+    failures = []
+    for i, cid in enumerate(todo, 1):
+        try:
+            a3m = submit(seqs[cid])
+            (msa_dir / f"{cid}.a3m").write_text(trim(a3m, a.max_seqs))
+            depth = sum(1 for l in (msa_dir / f"{cid}.a3m").read_text().splitlines()
+                        if l.startswith(">"))
+            print(f"[{i}/{len(todo)}] {cid}: depth {depth}", flush=True)
+        except Exception as e:
+            failures.append((cid, str(e)))
+            print(f"[{i}/{len(todo)}] {cid}: FAILED {e}", flush=True)
+        if i % a.batch == 0:
+            time.sleep(a.polite)
+
+    have = len(list(msa_dir.glob("*.a3m")))
+    print(f"\n{have}/{len(wanted)} chains have an MSA")
+    if failures:
+        (bundle / "manifest" / "msa_failures.tsv").write_text(
+            "chain_id\terror\n" + "".join(f"{c}\t{e}\n" for c, e in failures))
+        print(f"{len(failures)} failed; listed in manifest/msa_failures.tsv. "
+              "Re-run this script to retry only those.")
+    if have < len(wanted):
+        print("DO NOT SHIP YET: build_inputs.py will refuse while chains are missing, "
+              "because a silent single-sequence fold is worse than a loud failure.")
+
+
+if __name__ == "__main__":
+    main()

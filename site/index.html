@@ -86,6 +86,11 @@
   .acc { font-weight: 600; }
   .note { font-size: 12px; color: var(--text-muted); white-space: normal; min-width: 220px; max-width: 380px; }
   .muted { color: var(--text-muted); }
+  /* Key/value panels: let the value wrap instead of forcing the table to scroll
+     sideways, which hides the numbers entirely in a narrow pane. */
+  table.kv td { white-space: normal; }
+  table.kv td:first-child { width: 48%; color: var(--text-secondary); }
+  table.kv td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   .tags { display: flex; gap: 6px; flex-wrap: wrap; }
   .tag { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; color: var(--text-secondary); }
   .tag.hot { border-color: var(--series-2); color: var(--text-primary); }
@@ -138,8 +143,9 @@
     <h1>Project Shell Fold</h1>
     <p class="tagline">A virus nobody has annotated, folded against the oyster it kills.</p>
     <p>Predicted protein&ndash;protein interactions between <i>Ostreid herpesvirus 1</i> and
-      <i>Magallana</i> (<i>Crassostrea</i>) <i>gigas</i>, co-folded on UW Hyak Tillicum H200
-      GPUs, to find priming targets for seed and broodstock more specific than poly(I:C).</p>
+      <i>Magallana</i> (<i>Crassostrea</i>) <i>gigas</i>, co-folded on UW Hyak klone's
+      preemptible checkpoint GPUs, to find priming targets for seed and broodstock more
+      specific than poly(I:C).</p>
     <div class="updated" id="updated">Loading&hellip;</div>
     <div class="warn" id="warn" hidden></div>
   </header>
@@ -148,9 +154,10 @@
 
   <section aria-labelledby="h-phases">
     <h2 id="h-phases">Phases</h2>
-    <p class="lede">Phase 0 runs on a laptop. Phases 1 to 5 are chained Slurm jobs on one H200
-      at a time; phase 3 is a benchmark on the debug queue whose only job is to decide how big
-      phase 4 is allowed to be. Phase 6 reads everything before it.</p>
+    <p class="lede">Phase 0 and the alignments run on a laptop; the alignments are the long
+      pole, and far longer than the folding they feed. Everything on the cluster runs as one
+      preemptible array on <code>ckpt-all</code>, delivered as a self-contained bundle because
+      klone needs Duo and cannot be reached non-interactively.</p>
     <div class="phases" id="phases"></div>
   </section>
 
@@ -173,7 +180,7 @@
         </details>
       </div>
       <div class="card chart" id="chart-budget">
-        <h3>What the allocation buys</h3>
+        <h3>What the campaign costs in time</h3>
         <p class="sub" id="budget-sub"></p>
         <div id="budget-box"></div>
       </div>
@@ -233,9 +240,12 @@
     <h2 id="h-calib">Calibration</h2>
     <p class="lede">Thresholds are re-derived here against this project's own shuffled and
       depth-matched random arms, not carried over. A call needs one metric from the PAE family
-      and one from the pLDDT family. Buried surface area is reported and never thresholded: in
-      the sea louse calibration it ran below 0.5 against depth-matched random, which makes it
-      anti-predictive rather than merely weak.</p>
+      and one from the pLDDT family. Two metrics are recorded and never thresholded.
+      Buried surface area ran below 0.5 against depth-matched random in the sea louse
+      calibration, which makes it anti-predictive rather than merely weak. pDockQ is worse
+      than that, because it looks trustworthy: it depends only on interface pLDDT and contact
+      count, saturates at 0.742, already reads 0.728 at fifty contacts, and has scored its
+      own maximum on a composition-shuffled control.</p>
     <div id="calib"></div>
   </section>
 
@@ -381,25 +391,27 @@
       `${p.copies > 1 ? '<span class="tag">inverted repeat</span>' : ""}</div></td></tr>`).join("");
   }
 
-  // Budget box: measured where phase 3 has run, declared assumption until then.
+  // On ckpt the constraint is wall-clock and preemption, not spend. The panel shows
+  // what the campaign costs in time, and where the real bottleneck sits.
   const C = data.compute, sz = data.sizing;
   const planned = sz ? sz.total_gpu_hours : null;
-  const pct = planned ? Math.min(100, 100 * planned / C.gpu_hour_budget) : 0;
   $("budget-sub").textContent = !sz
-    ? "Not sized yet. Phase 3 times about sixty real pairs and fits seconds against combined residue count; until it runs, nothing is submitted."
+    ? "Not sized yet. Phase 3 designs the arms and phase 5 times one real pair to rescale the runtime prior; until then nothing is submitted."
     : sz.measured
-      ? `Measured from the phase 3 benchmark: ${fmt(sz.total_pairs)} pairs over five arms.`
-      : `Provisional only — scaled from another species' campaign, not measured here. ${fmt(sz.total_pairs)} pairs over five arms. The campaign job refuses to start on this.`;
+      ? `Rescaled by a real timed pair: ${fmt(sz.total_pairs)} pairs over ${sz.arms.length} arms.`
+      : `Runtime is a prior, not a measurement — ${fmt(sz.total_pairs)} pairs over ${sz.arms.length} arms. One real pair gets timed before the array is let loose.`;
   $("budget-box").innerHTML =
-    `<div class="scroll"><table><tbody>` +
-    `<tr><td>Free GPU-hours on <code>${esc(C.account)}</code></td><td class="num">${fmt(C.gpu_hour_budget)}</td></tr>` +
-    `<tr><td>Planned by the campaign</td><td class="num">${planned ? fmt(planned, 1) + (sz.measured ? "" : " (provisional)") : "not sized"}</td></tr>` +
-    `<tr><td>Token cap per construct</td><td class="num">${fmt(C.cofold_max_tokens)}</td></tr>` +
-    `<tr><td>Boltz version</td><td class="num">${esc(C.boltz_version)}</td></tr>` +
-    `</tbody></table></div>` +
-    `<div class="budget"><span class="${planned > C.gpu_hour_budget ? "over" : ""}" style="width:${pct.toFixed(1)}%"></span></div>` +
-    (sz ? `<div class="scroll"><table style="margin-top:10px"><thead><tr><th>Arm</th><th class="note">Definition</th>` +
-      `<th class="num">Pairs</th><th class="num">GPU-h</th></tr></thead><tbody>` +
+    `<table class="kv"><tbody>` +
+    `<tr><td>Queue</td><td><code>${esc(C.partition)}</code> · <code>${esc(C.account)}</code></td></tr>` +
+    `<tr><td>Card</td><td>A40 48 GB · preemptible</td></tr>` +
+    `<tr><td>GPU time planned</td><td>${planned ? fmt(planned, 0) + " A40-h" : "not sized"}</td></tr>` +
+    `<tr><td>Wall clock, ${fmt(C.array_tasks)} tasks</td><td>${C.wall_hours_estimate ? "~" + fmt(C.wall_hours_estimate, 1) + " h" : "—"}</td></tr>` +
+    `<tr><td><b>MSAs, off-cluster</b></td><td><b>${C.msa_hours_estimate ? "~" + fmt(C.msa_hours_estimate) + " h" : "—"}</b><br><span class="muted">${fmt(C.unique_chains)} unique chains</span></td></tr>` +
+    `<tr><td>Token cap per construct</td><td>${fmt(C.cofold_max_tokens)}</td></tr>` +
+    `</tbody></table>` +
+    `<p class="sub" style="margin-top:10px">Checkpoint GPU time is free — the account only sets preemption order — so the campaign is sized by the science rather than by an allowance. The price is that jobs requeue every 8–9 hours whether or not anyone preempts them, which is why the runner is strided, skip-if-done and write-then-rename.</p>` +
+    (sz ? `<div class="scroll"><table style="margin-top:4px"><thead><tr><th>Arm</th><th class="note">Definition</th>` +
+      `<th class="num">Pairs</th><th class="num">A40-h</th></tr></thead><tbody>` +
       sz.arms.map((a) => `<tr><td class="acc">${esc(a.label)}</td><td class="note">${esc(a.definition)}</td>` +
         `<td class="num">${fmt(a.pairs)}</td><td class="num">${fmt(a.gpu_hours, 1)}</td></tr>`).join("") +
       `</tbody></table></div>` : "");
@@ -469,7 +481,7 @@
             const y = i * 40 + 6, sc = 290 / maxR;
             const w = Math.max(2, a.rate * sc);
             const lo = (a.ci_lo || 0) * sc, hi = (a.ci_hi || a.rate) * sc;
-            const cls = a.arm === "F1" ? "s1" : a.arm === "F2" ? "s3" : a.arm === "C" ? "s4" : "s2";
+            const cls = a.arm === "F1" ? "s1" : a.arm === "F2" ? "s3" : (a.arm === "C" || a.arm === "P") ? "s4" : "s2";
             return `<text class="lbl" x="0" y="${y + 20}">${esc(a.label)}</text>` +
               `<rect class="${cls}" x="170" y="${y + 10}" width="${w.toFixed(1)}" height="14" rx="4" ` +
               `data-tip="<b>${esc(a.label)}</b>${fmt(a.hits)} of ${fmt(a.pairs)} pairs · ${fmt(a.rate, 2)}%<br>95% CI ${fmt(a.ci_lo, 2)}–${fmt(a.ci_hi, 2)}"></rect>` +

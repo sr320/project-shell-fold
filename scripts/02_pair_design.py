@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Phase 3: size the co-folding campaign to the GPU budget, then emit the pair list.
+"""Phase 3: design the campaign arms and emit the pair list.
 
-This is the script that decides how big phase 4 is allowed to be, and it is the reason
-phase 3 exists as a separate phase. It will not emit a campaign that overruns the free
-allocation unless CAMPAIGN_ALLOW_PAID=1 is set, because H200 time past the srlab ceiling
-costs $0.90 per GPU-hour and nobody should discover that from a bill.
+On klone's checkpoint queue GPU time is free -- the account only sets preemption order --
+so this no longer trims anything to a spend ceiling. What it reports instead is what
+actually constrains the run: wall clock across the concurrent array tasks, the share of the
+campaign given to controls, and the unique-chain count that sets the MSA load. Alignments
+are per chain and reused across every pair that chain appears in, so that count is far below
+the pair count and is nonetheless the critical path.
+
+Runtime is a PRIOR here, not a measurement: t = k*(20 + 0.00012*N^2 + 0.05*N) seconds for N
+combined residues, k ~ 1.8 for an A40. Fold one real pair and rerun to rescale the whole
+manifest by measured/modelled before committing to the array.
 
 Inputs
   results/phase0_triage/oshv1_triage_table.tsv     the 116 viral proteins
@@ -37,13 +43,20 @@ OUT = REPO / "results" / "phase3_sizing"
 
 # Arm shape. Pairs are a ceiling: each arm is trimmed proportionally if the fitted
 # cost model says the whole campaign does not fit the budget.
+# Arm shape. On klone's checkpoint queue GPU time is free -- the account only sets
+# preemption order -- so these are no longer trimmed to a spend ceiling. The binding
+# constraint is wall-clock across CKPT_ARRAY_TASKS concurrent tasks, which the script
+# reports rather than enforces. Controls are ~25% of the campaign, as they must be:
+# without them the interface metrics have no threshold and the ranking is indefensible.
 ARMS = [
-    ("F1", "viral x host panel, fold-family matched from phase 2", 1200),
-    ("F2", "viral x host panel, axis-matched but not fold-matched", 1000),
+    ("F1", "viral x host panel, fold-family matched from phase 2", 1500),
+    ("F2", "viral x host panel, axis-matched but not fold-matched", 1200),
     ("R1", "grid: 48 viral chains x 16 background host genes", 768),
-    ("R2", "random sample of all viral x panel pairs", 200),
-    ("C", "shuffled viral chain against a panel partner", 150),
+    ("R2", "random sample of all viral x panel pairs", 300),
+    ("C", "shuffled viral chain against a panel partner", 300),
+    ("P", "solved PDB complexes re-folded, as positive controls", 40),
 ]
+CONTROL_ARMS = {"R1", "R2", "C", "P"}
 
 
 def tsv(path):
@@ -52,54 +65,53 @@ def tsv(path):
     return list(csv.DictReader(io.StringIO(path.read_text()), delimiter="\t"))
 
 
-def fit_cost_model():
-    """seconds ~ a + b * tokens^2, least squares on the benchmark.
+def modelled_seconds(tokens, k):
+    """Prior runtime for one co-fold of N combined residues on an A40.
 
-    Co-folding cost is dominated by pairformer attention over the combined token count,
-    so a quadratic in tokens fits far better than a line. With no benchmark yet this
-    returns the provisional model and says so; the campaign is not submitted on it.
+    t ~= K * (20 + 0.00012*N^2 + 0.05*N). The quadratic term is pairformer
+    attention and dominates; K scales an A100-class reference to an A40 (1.8).
+    This is a PRIOR, not a measurement.
+    """
+    return k * (20.0 + 0.00012 * tokens ** 2 + 0.05 * tokens)
+
+
+def fit_cost_model(k):
+    """Rescale the prior by one real timed pair, rather than refitting from scratch.
+
+    The skill's recipe: fold one real pair at production settings and rescale the
+    whole manifest by measured/modelled. A single honest ratio beats a curve fitted
+    to a handful of points, and it is what the benchmark job is sized to produce.
+    In one campaign that ratio came out at 0.60 -- the prior was 67% pessimistic,
+    which turned a projected 80 GPU-h into 48.
     """
     bench = tsv(OUT / "benchmark_times.tsv")
-    if not bench:
-        # Provisional: the sea louse campaign ran 12,451 pairs in 256 A40-hours
-        # (74 s/pair) at roughly 350 combined residues. Scaled quadratically for
-        # larger constructs here and divided by an assumed 2.5x for H200 over A40.
-        return {"measured": False, "a": 8.0, "b": 74.0 / (350 ** 2) / 2.5,
-                "n": 0, "note": "provisional, not measured; phase 3 benchmark replaces this"}
-
-    xs, ys = [], []
+    ratios = []
     for r in bench:
         try:
             tok, sec = float(r["combined_tokens"]), float(r["seconds"])
         except (KeyError, TypeError, ValueError):
             continue
-        if tok > 0 and sec > 0:
-            xs.append(tok ** 2)
-            ys.append(sec)
-    if len(xs) < 5:
-        sys.exit("benchmark_times.tsv has fewer than 5 usable rows")
-
-    n = len(xs)
-    sx, sy = sum(xs), sum(ys)
-    sxx = sum(x * x for x in xs)
-    sxy = sum(x * y for x, y in zip(xs, ys))
-    denom = n * sxx - sx * sx
-    b = (n * sxy - sx * sy) / denom if denom else 0.0
-    a = (sy - b * sx) / n
-    resid = [y - (a + b * x) for x, y in zip(xs, ys)]
-    rmse = (sum(r * r for r in resid) / n) ** 0.5
-    return {"measured": True, "a": a, "b": b, "n": n, "rmse_seconds": rmse,
-            "note": f"fitted on {n} benchmark pairs"}
+        m = modelled_seconds(tok, k)
+        if tok > 0 and sec > 0 and m > 0:
+            ratios.append(sec / m)
+    if not ratios:
+        return {"measured": False, "k": k, "ratio": 1.0, "n": 0,
+                "note": "prior only, not measured; the campaign job refuses to start on this"}
+    ratios.sort()
+    med = ratios[len(ratios) // 2]
+    return {"measured": True, "k": k, "ratio": med, "n": len(ratios),
+            "spread": f"{ratios[0]:.2f}-{ratios[-1]:.2f}",
+            "note": f"prior rescaled by {med:.2f} from {len(ratios)} timed pair(s)"}
 
 
 def seconds(model, tokens):
-    return model["a"] + model["b"] * (tokens ** 2)
+    return modelled_seconds(tokens, model["k"]) * model["ratio"]
 
 
 def main():
-    budget = float(os.environ.get("GPU_HOUR_BUDGET", 100))
     cap = int(os.environ.get("COFOLD_MAX_TOKENS", 1400))
-    allow_paid = os.environ.get("CAMPAIGN_ALLOW_PAID") == "1"
+    tasks = int(os.environ.get("CKPT_ARRAY_TASKS", 32))
+    k = float(os.environ.get("COST_K", 1.8))
     seed = 20261218
 
     viral = tsv(P0 / "oshv1_triage_table.tsv")
@@ -121,7 +133,7 @@ def main():
             family_axis[r["fold_family"]].add(r["maps_to_axis"])
 
     rng = random.Random(seed)
-    model = fit_cost_model()
+    model = fit_cost_model(k)
 
     def pair_tokens(v, h):
         return vlen[v] + plen[h]
@@ -166,30 +178,41 @@ def main():
     designed["R2"] = draw([(v, h) for v in vlen for h in plen if (v, h) not in used], 200)
 
     # C: shuffled viral chain. Same partners, scrambled sequence, written in phase 4.
-    designed["C"] = draw([(v, h) for v in vlen for h in plen], 150)
+    designed["C"] = draw([(v, h) for v in vlen for h in plen],
+                         dict((a, n) for a, _, n in ARMS)["C"])
+
+    # P: positive controls -- solved complexes from the PDB, re-folded at identical
+    # settings. These are the only arm that establishes what a TRUE interface scores
+    # in this pipeline; the negative arms alone can only say what noise looks like.
+    # Listed in data/positive_controls.tsv, where each entry must have been checked
+    # to actually contain both partners: deposit titles lie (PDB 3FPT is titled as an
+    # Evasin-1/CCL3 complex but the deposit holds only Evasin-1).
+    designed["P"] = []
+    pc = REPO / "data" / "positive_controls.tsv"
+    if pc.exists():
+        for r in tsv(pc):
+            if (r.get("verified_both_chains") or "").strip() in ("1", "true", "yes"):
+                designed["P"].append((r["chain_a_id"], r["chain_b_id"]))
+                vlen.setdefault(r["chain_a_id"], int(num(r.get("chain_a_len"), 200)))
+                plen.setdefault(r["chain_b_id"], int(num(r.get("chain_b_len"), 200)))
+        designed["P"] = designed["P"][:dict((a, n) for a, _, n in ARMS)["P"]]
 
     # Cost, and trimming to fit.
     def arm_hours(pairs):
         return sum(seconds(model, pair_tokens(v, h)) for v, h in pairs) / 3600.0
 
     total = sum(arm_hours(p) for p in designed.values())
-    if total > budget and not allow_paid:
-        print(f"campaign is {total:.1f} GPU-h against a {budget:.0f} h budget; trimming")
-        # Proportional trimming is on pair count but the budget is on cost, and the two
-        # do not move together because longer pairs cost quadratically more. So trim,
-        # re-cost, and repeat until it genuinely fits rather than trusting one pass.
-        for _ in range(12):
-            if total <= budget:
-                break
-            scale = min(0.98, budget / total)
-            for arm in designed:
-                keep = max(1, int(len(designed[arm]) * scale))
-                designed[arm] = designed[arm][:keep]
-            total = sum(arm_hours(p) for p in designed.values())
-        if total > budget:
-            sys.exit(f"could not trim under {budget:.0f} GPU-h (still {total:.1f}); "
-                     "lower COFOLD_MAX_TOKENS or set CAMPAIGN_ALLOW_PAID=1")
-        print(f"  trimmed to {sum(len(p) for p in designed.values()):,} pairs, {total:.1f} GPU-h")
+    n_pairs = sum(len(p) for p in designed.values())
+    n_ctrl = sum(len(designed[a]) for a in CONTROL_ARMS if a in designed)
+
+    # On ckpt the spend ceiling is gone, so nothing is trimmed. What matters instead
+    # is wall-clock across the concurrent array tasks, and whether the controls are
+    # still a big enough share of the campaign to calibrate on.
+    wall = total / max(1, tasks)
+    ctrl_frac = n_ctrl / n_pairs if n_pairs else 0
+    if ctrl_frac < 0.15:
+        print(f"WARNING: controls are only {ctrl_frac:.0%} of the campaign. Metrics "
+              "cannot be calibrated on that; raise the control arms before submitting.")
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "cost_model.json").write_text(json.dumps(model, indent=1) + "\n")
@@ -208,15 +231,34 @@ def main():
             for v, h in designed[arm]:
                 fh.write(f"{arm}\t{v}\t{h}\t{pair_tokens(v, h)}\t{int(arm == 'C')}\n")
 
-    n = sum(len(p) for p in designed.values())
-    print(f"wrote {OUT.relative_to(REPO)}/: {n:,} seed-1 pairs, {total:.1f} GPU-hours "
-          f"of a {budget:.0f} h budget ({'measured' if model['measured'] else 'PROVISIONAL'} cost model)")
+    # The unique-chain count, which is what the MSA step actually costs. Alignments
+    # are per CHAIN and reused across every pair that chain appears in, so this is far
+    # below the pair count -- and it, not the pair count, sets the off-cluster wall time.
+    chains = sorted({c for pairs in designed.values() for pair in pairs for c in pair})
+    batch = int(os.environ.get("MSA_BATCH", 20))
+    msa_hours = (len(chains) / max(1, batch)) * 0.5     # ~30 min per 20-sequence batch
+    with open(OUT / "chain_registry.tsv", "w") as fh:
+        fh.write("chain_id\tside\tlength_aa\n")
+        for c in chains:
+            side = "viral" if c in vlen else "host"
+            fh.write(f"{c}\t{side}\t{vlen.get(c) or plen.get(c, '')}\n")
+
+    print(f"wrote {OUT.relative_to(REPO)}/: {n_pairs:,} seed-1 pairs across {len(ARMS)} arms")
+    print(f"  controls           {n_ctrl:,} pairs ({ctrl_frac:.0%} of the campaign)")
+    print(f"  GPU time           {total:.0f} A40-hours, ~{wall:.1f} h wall across {tasks} ckpt tasks")
+    print(f"  cost model         {model['note']}")
+    print(f"  unique chains      {len(chains):,} -> MSAs ~{msa_hours:.0f} h off-cluster, "
+          f"and that is the critical path, not the folding")
     if not model["measured"]:
-        print("  the cost model is not measured. Run slurm/03_cofold_benchmark.sbatch "
-              "before submitting the campaign.")
+        print("  NOT SIZED YET: the runtime prior has not been checked against a real pair. "
+              "Fold one with --task-id 0 --ntasks <total> --batch 1 and rerun this.")
     if not fold_family:
         print("  no fold-family calls: the F1 arm is empty and this campaign cannot test "
               "whether fold matching helps. Run phase 2 first.")
+    if not designed["P"]:
+        print("  no positive controls: data/positive_controls.tsv is missing or has no "
+              "verified entries. Without them there is nothing to calibrate a TRUE "
+              "interface against, only noise.")
 
 
 if __name__ == "__main__":

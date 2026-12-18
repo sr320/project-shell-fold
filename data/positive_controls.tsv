@@ -1,0 +1,17 @@
+# Positive controls: solved complexes re-folded at identical settings.
+#
+# These are the only arm that says what a TRUE interface scores in this pipeline.
+# The negative arms (random, shuffled) can only say what noise looks like, and a
+# threshold needs both ends.
+#
+# verified_both_chains MUST be checked by opening the entry, not by reading its
+# title. Deposit titles lie: PDB 3FPT is titled as an Evasin-1/CCL3 complex but the
+# deposit contains only Evasin-1. Exclude model-derived depositions too.
+#
+# Pick host-pathogen or immune-signalling complexes of the same character as the
+# screen: a viral immunomodulator bound to a host immune protein. Chain sequences
+# go into results/phase0_triage/ as extra FASTA entries, keyed by chain_a_id/chain_b_id.
+#
+# Leave this file with no verified rows and 02_pair_design.py will say so loudly
+# rather than quietly running a campaign that cannot be calibrated.
+pdb_id	chain_a_id	chain_a_len	chain_b_id	chain_b_len	description	verified_both_chains

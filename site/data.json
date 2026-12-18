@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-18T12:56:56+00:00",
- "commit": "fc0fdd7",
+ "generated_at": "2026-12-18T13:13:43+00:00",
+ "commit": "b742987",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -9,17 +9,21 @@
  "oshv1_accession": "NC_005881.2",
  "gigas_accession": "GCF_963853765.1",
  "compute": {
-  "cluster": "UW Hyak Tillicum",
+  "cluster": "UW Hyak klone",
   "account": "srlab",
-  "partition": "gpu-h200",
-  "gpu": "NVIDIA H200 141 GB HBM3",
+  "partition": "ckpt-all",
+  "gpu": "NVIDIA A40 48 GB (ckpt, preemptible)",
+  "gpu_alt": "l40s:1",
   "boltz_version": "2.2.1",
-  "gpu_hour_budget": 100.0,
-  "gpu_hours_planned": 79.5,
+  "preemptible": true,
+  "array_tasks": 32,
+  "gpu_hours_planned": 144.7,
+  "wall_hours_estimate": 4.5,
+  "unique_chains": 691,
+  "msa_hours_estimate": 17,
   "cofold_max_tokens": 1400,
-  "call_ipsae_min": 0.7,
-  "call_ifplddt_min": 78.0,
-  "plddt_cutoff": 75.0
+  "plddt_cutoff": 75.0,
+  "fallback_cluster": "UW Hyak Tillicum (gpu-h200, 100 free GPU-hours)"
  },
  "phases": [
   {
@@ -32,45 +36,52 @@
    "id": "1",
    "title": "Fold the viral proteome",
    "status": "not_started",
-   "note": "slurm/01_fold_viral_proteome.sbatch on one H200. ESMFold over the 116 unique proteins (max 1,878 aa, 20 over 700 aa), then LocalColabFold AF2 on anything under the pLDDT 75 cutoff. Small enough to run on a MIG slice. This is the only phase whose cost is certain."
+   "note": "slurm/01_fold_viral_proteome.sbatch, now on klone ckpt-all with an a40. ESMFold over the 116 unique proteins (max 1,878 aa, 20 over 700 aa), then LocalColabFold AF2 on anything under the pLDDT 75 cutoff. Small enough that preemption barely matters."
   },
   {
    "id": "2",
    "title": "Domains, Foldseek and fold-family calls",
    "status": "not_started",
-   "note": "slurm/02_domains_and_foldseek.sbatch. Merizo splits both the 20 long viral proteins and the 346 held oyster proteins into domains; GPU Foldseek searches every viral structure and domain against PDB, AFDB50, BFVD and CATH50. BFVD matters most here: it is the viral fold database, and a malacoherpesvirus protein with no sequence relatives may still land on a herpesvirus fold. The output is a fold-family call per viral protein, and that call is what makes the fold-matched co-folding arm possible. The panel is frozen at this commit."
+   "note": "slurm/02_domains_and_foldseek.sbatch. Merizo splits the 20 long viral proteins and the 346 held oyster proteins into domains; GPU Foldseek searches every viral structure and domain against PDB, AFDB50, BFVD and CATH50. BFVD matters most: it is the viral fold database, and a malacoherpesvirus protein with no sequence relatives may still land on a herpesvirus fold. The output is a fold-family call per viral protein, and that call is what makes the fold-matched co-folding arm possible. The panel is frozen here."
   },
   {
    "id": "3",
-   "title": "Co-folding benchmark and sizing",
-   "status": "not_started",
-   "note": "slurm/03_cofold_benchmark.sbatch on the debug QOS. About 60 pairs spanning the length range, timed, to fit seconds against combined residue count. scripts/02_pair_design.py then sizes the campaign to the 100 free GPU-hours on srlab and writes the arm table. Nothing in the campaign is submitted before this number exists; the provisional estimate of roughly 90 s per pair and about 4,000 runs is an assumption until the benchmark replaces it."
+   "title": "Pair design and bundle",
+   "status": "in_progress",
+   "note": "scripts/02_pair_design.py sizes six arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 2,388 seed-1 pairs, 145 A40-hours, about 4.5 h wall across 32 array tasks. scripts/build_bundle.py then writes the self-contained campaign directory. Still missing: fold-family calls (F1 arm is empty until phase 2) and verified positive controls in data/positive_controls.tsv."
   },
   {
    "id": "4",
-   "title": "Co-folding campaign",
+   "title": "MSAs, off-cluster",
    "status": "not_started",
-   "note": "slurm/04_cofold_campaign.sbatch, Boltz-2 at seed 1 across five arms: fold-matched, axis-matched, a random viral-by-background grid, a random sample of panel pairs, and shuffled viral-chain controls. The grid is a grid rather than a sample so alignments are paid per chain and intervals can be clustered on viral chains."
+   "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 691 unique chains at roughly 30 min per 20-chain batch is about 17 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides."
   },
   {
    "id": "5",
-   "title": "Calibration and calling",
+   "title": "Co-folding campaign on ckpt",
    "status": "not_started",
-   "note": "scripts/03_score_cofolds.py. Thresholds are re-derived here against this project's own shuffled and depth-matched random arms rather than carried over from the sea louse work: the call rule is one PAE-family metric and one pLDDT-family metric, ipSAE and interface pLDDT, with pDockQ2 reported alongside. Buried surface area is never thresholded. slurm/05_cofold_replication.sbatch then re-runs every hit and an arm-matched set of non-hits at seeds 2 and 3; the primary call stays seed 1, and the extra seeds act only as a stability filter."
+   "note": "bundle scripts/array.slurm, Boltz-2 2.2.1 at seed 1 across six arms, 32 concurrent tasks on ckpt-all. ckpt requeues GPU jobs every 8-9 h whether or not anyone preempts them, so the runner is strided, skip-if-done and write-then-rename: a requeued task loses at most the batch in flight. One real pair is timed first and the whole manifest rescaled by measured/modelled before the array is let loose."
   },
   {
    "id": "6",
+   "title": "Calibration and calling",
+   "status": "not_started",
+   "note": "bundle scripts/collect_metrics.py, then scripts/03_score_cofolds.py. Thresholds are derived against this project's own shuffled, random and POSITIVE control arms. The call rule takes one PAE-family metric and one pLDDT-family metric. pDockQ is never thresholded: it depends only on interface pLDDT and contact count, saturates at 0.742, and has scored its maximum on a shuffled control. Buried surface area likewise. Runs flagged oom_fallback used a shallower MSA and are excluded from calibration."
+  },
+  {
+   "id": "7",
    "title": "Priming targets",
    "status": "not_started",
-   "note": "scripts/04_rank_priming_targets.py. Each stable hit is turned into a priming hypothesis: which oyster axis the virus engages, whether engagement looks like suppression or dependence, and what a hatchery could do about it in seed or broodstock. A hit on an axis upstream of a neutralised effector is a reason NOT to prime that axis, and those are recorded too."
+   "note": "scripts/04_rank_priming_targets.py. Each stable hit becomes a priming hypothesis: which oyster axis the virus engages, whether that reads as suppression or dependence, and what a hatchery could do about it in seed or broodstock. A hit on an axis upstream of a neutralised effector is a reason NOT to prime that axis, and those are recorded too."
   }
  ],
  "open_decisions": [
   "Whether to add OsHV-1 microvariant genomes alongside the NC_005881.2 reference. The reference predates the microvariants that drive current POMS mortality, so a target found only in the reference may not be the one that matters in the field.",
+  "Which solved complexes to use as positive controls. data/positive_controls.tsv is empty, and without verified entries there is nothing to calibrate a true interface against - only what noise looks like. Each candidate has to be opened and checked to contain both partners, because deposit titles lie.",
   "Whether the fold-matched arm should be built from BFVD hits alone or from all four databases. BFVD is the viral database and the most specific, but the oyster-facing surface of a viral protein may look like a host fold instead.",
-  "How to treat the 11 inverted-repeat ORFs. They are folded once, but a protein present in two copies may be dosed differently in infection, which matters for a priming target.",
-  "Whether rna_sensing can enter the screen at all. It is the axis poly(I:C) acts on and the reason this project connects to the lab's priming work, yet all 12 matched genes are over 700 aa and reach the screen only as Merizo domains. If domain splitting fails there, the poly(I:C) link cannot be tested by co-folding.",
-  "Whether a hit needs an expression gate before it becomes a candidate. The sea louse work found its round-1 flagship was not expressed at the relevant stage; the oyster equivalent would be OsHV-1 transcriptomic data over the course of infection."
+  "Whether rna_sensing can enter the screen at all. It is the axis poly(I:C) acts on and the reason this project connects to the lab's priming work, yet all 12 matched genes are over 700 aa and reach the screen only as Merizo domains.",
+  "Whether a hit needs an expression gate before it becomes a candidate. The sea louse work found its round-1 flagship was not expressed at the relevant stage; the oyster equivalent would be OsHV-1 transcriptomic data over the course of infection.",
+  "Whether to keep Tillicum in reserve for a second round. ckpt is free but preemptible; if the campaign stalls behind owner reclaims, the 100 free H200-hours are still there."
  ],
  "phase0": {
   "summary": {
@@ -439,8 +450,8 @@
     "arm": "F2",
     "label": "Axis-matched",
     "definition": "viral x host panel, axis-matched but not fold-matched",
-    "pairs": 1000,
-    "gpu_hours": 42.05,
+    "pairs": 1200,
+    "gpu_hours": 76.25,
     "mean_tokens": 719.0
    },
    {
@@ -448,7 +459,7 @@
     "label": "Random grid",
     "definition": "grid: 48 viral chains x 16 background host genes",
     "pairs": 688,
-    "gpu_hours": 23.65,
+    "gpu_hours": 37.67,
     "mean_tokens": 640.0
    },
    {
@@ -456,20 +467,28 @@
     "label": "Random panel sample",
     "definition": "random sample of all viral x panel pairs",
     "pairs": 200,
-    "gpu_hours": 8.24,
-    "mean_tokens": 713.0
+    "gpu_hours": 12.25,
+    "mean_tokens": 707.0
    },
    {
     "arm": "C",
     "label": "Shuffled control",
     "definition": "shuffled viral chain against a panel partner",
-    "pairs": 150,
-    "gpu_hours": 5.58,
-    "mean_tokens": 678.0
+    "pairs": 300,
+    "gpu_hours": 18.52,
+    "mean_tokens": 709.0
+   },
+   {
+    "arm": "P",
+    "label": "Positive control",
+    "definition": "solved PDB complexes re-folded, as positive controls",
+    "pairs": 0,
+    "gpu_hours": 0.0,
+    "mean_tokens": 0.0
    }
   ],
-  "total_pairs": 2038,
-  "total_gpu_hours": 79.5,
+  "total_pairs": 2388,
+  "total_gpu_hours": 144.7,
   "measured": false
  },
  "campaign": null,
@@ -498,7 +517,9 @@
   "all_vs_all": 3024468,
   "structures_done": 0,
   "phases_done": 1,
-  "phases": 7,
-  "in_progress": []
+  "phases": 8,
+  "in_progress": [
+   "Pair design and bundle"
+  ]
  }
 }

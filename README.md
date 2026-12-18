@@ -2,8 +2,13 @@
 
 Predicted protein–protein interactions between **Ostreid herpesvirus 1** (`NC_005881.2`) and
 the **Pacific oyster** *Magallana* (*Crassostrea*) *gigas* (`GCF_963853765.1`), co-folded on
-**UW Hyak Tillicum** (`gpu-h200`, NVIDIA H200 141 GB HBM3), to find priming targets for seed
-and broodstock more specific than poly(I:C).
+**UW Hyak klone**'s preemptible checkpoint queue (`ckpt-all`, NVIDIA A40), to find priming
+targets for seed and broodstock more specific than poly(I:C).
+
+Checkpoint GPU time is free — the account only sets preemption order — so the campaign is
+sized by the science rather than by an allowance. The price is that jobs requeue every 8–9
+hours whether or not anyone preempts them, which is what the runner is built around.
+Tillicum (`gpu-h200`, 100 free GPU-hours) stays documented as the fallback.
 
 Method follows the sea louse × salmon campaign in
 [tumbling-oysters post 101](https://sr320.github.io/tumbling-oysters/posts/101-caligus-ppi-v2/),
@@ -79,65 +84,90 @@ project-shell-fold/
 ├── data/phases.yaml                    # phase status and open decisions
 ├── data/host_panel.yaml                # the 12 declared host axes, with reasons and caps
 ├── metadata/phase0_snapshot.json       # committed triage snapshot for the Pages build
-├── config/tillicum.env                 # srlab account, partitions, thresholds, GPU budget
+├── config/klone.env                    # PRIMARY: ckpt queue, gscratch paths, cache redirects
+├── config/tillicum.env                 # fallback: H200 partitions and the 100-hour budget
 ├── containers/build_containers.sh      # Apptainer images, built in /tmp
 ├── scripts/
 │   ├── 00_fetch_and_triage.py          # Phase 0: both proteomes, repeats collapsed, panel built
 │   ├── 01_call_fold_families.py        # Phase 2: Foldseek hits -> one fold call per protein
-│   ├── 02_pair_design.py               # Phase 3: fit cost model, size campaign to budget
+│   ├── 02_pair_design.py               # Phase 3: size the arms, report wall clock and MSA load
+│   ├── build_bundle.py                 # Phase 3: assemble the self-contained klone bundle
 │   ├── 03_score_cofolds.py             # Phase 5: calibrate on own controls, call hits
 │   ├── 04_rank_priming_targets.py      # Phase 6: hits -> priming hypotheses
 │   ├── build_dashboard.py              # Builds site/data.json
 │   └── sync_to_gannet.py               # Mirror results/ to gannet + refresh snapshots
-├── slurm/
-│   ├── 01_fold_viral_proteome.sbatch   # ESMFold + AF2 rescue (1x H200, or a MIG slice)
-│   ├── 02_domains_and_foldseek.sbatch  # Merizo + GPU Foldseek vs PDB/AFDB50/BFVD/CATH50
-│   ├── 03_cofold_benchmark.sbatch      # ~60 timed pairs on the debug QOS
-│   ├── 04_cofold_campaign.sbatch       # Boltz-2 seed 1, five arms, array %1
-│   └── 05_cofold_replication.sbatch    # seeds 2-3 on hits AND arm-matched non-hits
+├── slurm/                              # monomer phases, submitted from the repo
+│   ├── 01_fold_viral_proteome.sbatch   # ESMFold + AF2 rescue on one ckpt a40
+│   └── 02_domains_and_foldseek.sbatch  # Merizo + GPU Foldseek vs PDB/AFDB50/BFVD/CATH50
+├── bundle_src/                         # templates copied into the campaign bundle
+│   ├── README.md                       # the operating guide the bundle ships with
+│   └── scripts/
+│       ├── make_msas.py                # step 0, OFF-cluster: one MSA per chain
+│       ├── build_inputs.py             # manifest -> Boltz YAML; refuses an empty msa/
+│       ├── run_block.py                # strided, skip-if-done, write-then-rename runner
+│       ├── collect_metrics.py          # interface metrics, appended atomically
+│       ├── 00_setup.sh                 # conda env + weights, on a login node
+│       └── array.slurm                 # the ckpt array itself
 ├── data/                               # downloaded proteomes (gitignored)
 └── results/                            # all pipeline output (gitignored; lives on gannet)
 ```
 
-## Running it on Tillicum
+## Running it on klone
 
-1. **Check `config/tillicum.env`.** Preset for `srlab` (100 free GPU-hours; check with
-   `hyakusage`), `/gpfs/projects/srlab/project-shell-fold` for code and summary tables (100 GB
-   shared by the whole lab), `/gpfs/scrubbed/$USER/project-shell-fold` for containers and
-   working files (purged after 60 days). Final results go to gannet.
+klone requires Duo 2FA and offers no `publickey` auth, so nothing here can submit jobs on
+your behalf. The campaign is delivered as a **self-contained bundle** that you rsync across
+and launch with one `sbatch`. Each step below says where it runs; getting that wrong is the
+most common way this fails.
 
-2. **Build containers** (in `/tmp`, to avoid GPFS locks and the 10 GB home quota):
-   ```bash
-   bash containers/build_containers.sh
-   ```
+1. **Check `config/klone.env`.** Preset for `srlab` on `ckpt-all`,
+   `/gscratch/srlab/$USER/project-shell-fold` for the campaign and
+   `/gscratch/scrubbed/$USER/project-shell-fold` for transient working files (21-day
+   auto-delete). Every cache — conda envs, conda packages, pip, `TMPDIR` — is redirected off
+   `/mmfs1/home`, where the quota is small enough that transfers fail at exactly 32 KB and
+   pip dies building wheels.
 
-3. **Phase 0** — fast, CPU only, already run and committed:
+2. **Phase 0** — laptop, CPU only, already run and committed:
    ```bash
    python3 scripts/00_fetch_and_triage.py
    ```
 
-4. **Phases 1 and 2** — chained:
+3. **Phases 1 and 2** — chained, on klone:
    ```bash
-   source config/tillicum.env
-   J1=$(sbatch --parsable --account="${HYAK_ACCOUNT}" slurm/01_fold_viral_proteome.sbatch)
-   J2=$(sbatch --parsable --account="${HYAK_ACCOUNT}" --dependency=afterok:${J1} slurm/02_domains_and_foldseek.sbatch)
+   source config/klone.env
+   J1=$(sbatch --parsable slurm/01_fold_viral_proteome.sbatch)
+   J2=$(sbatch --parsable --dependency=afterok:${J1} slurm/02_domains_and_foldseek.sbatch)
    ```
 
-5. **Phase 3 — benchmark before committing the allocation.** This is not optional:
+4. **Phase 3 — design the arms and build the bundle**, on the laptop:
    ```bash
-   sbatch --account="${HYAK_ACCOUNT}" slurm/03_cofold_benchmark.sbatch
-   python3 scripts/02_pair_design.py
+   source config/klone.env
+   python3 scripts/02_pair_design.py      # six arms; reports wall clock and MSA load
+   python3 scripts/build_bundle.py        # writes bundle/campaign_v1/
    ```
-   `02_pair_design.py` fits seconds against combined residue count, trims every arm to fit
-   the 100 free GPU-hours, and **refuses to emit an over-budget campaign** unless
-   `CAMPAIGN_ALLOW_PAID=1`. `04_cofold_campaign.sbatch` refuses to start while the cost model
-   is still provisional.
 
-6. **Phases 4 and 5:**
+5. **Phase 4 — MSAs, and this is the long pole.** Run it on your own machine, not klone:
    ```bash
-   sbatch --account="${HYAK_ACCOUNT}" slurm/04_cofold_campaign.sbatch     # array of 10, %1
-   python3 scripts/03_score_cofolds.py                                     # calibrate + call
-   sbatch --account="${HYAK_ACCOUNT}" slurm/05_cofold_replication.sbatch   # seeds 2-3
+   python3 bundle/campaign_v1/scripts/make_msas.py --bundle bundle/campaign_v1 --batch 20
+   ```
+   Roughly 30 minutes per 20 chains, so ~691 chains is about **17 hours** — longer than all
+   the folding it feeds. Resumable: chains with an `.a3m` are skipped, so restart it freely.
+
+6. **Ship and set up.** `rsync` runs on *your* machine; the rest on a klone **login** node,
+   which has the network that ckpt compute nodes lack:
+   ```bash
+   rsync -av --partial --progress bundle/campaign_v1 klone.hyak.uw.edu:/gscratch/srlab/$USER/project-shell-fold/
+   ```
+   ```bash
+   cd /gscratch/srlab/$USER/project-shell-fold/campaign_v1
+   bash scripts/00_setup.sh                          # conda env + ~12 GB of weights
+   python3 scripts/build_inputs.py --bundle .        # refuses while msa/ is empty
+   mkdir -p logs && sbatch scripts/array.slurm
+   ```
+
+7. **Phase 5 and 6 — collect and call:**
+   ```bash
+   python3 scripts/collect_metrics.py --bundle .   # safe mid-array, re-runnable
+   python3 scripts/03_score_cofolds.py             # calibrate on own controls, call hits
    python3 scripts/03_score_cofolds.py                                     # re-run with stability
    python3 scripts/04_rank_priming_targets.py
    ```

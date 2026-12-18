@@ -82,12 +82,18 @@ to choose. The rule here is declared before any GPU runs:
 | Phase | What runs | Where |
 |---|---|---|
 | 0 | Fetch, collapse repeats, build panel | laptop |
-| 1 | ESMFold over 116 viral proteins, AF2 rescue under pLDDT 75 | 1× H200 (MIG slice) |
-| 2 | Merizo domains, GPU Foldseek vs PDB / AFDB50 / **BFVD** / CATH50 → fold-family calls | 1× H200 |
-| 3 | Co-fold benchmark on ~60 pairs, fit cost model, size campaign | H200 debug QOS |
-| 4 | Boltz-2 campaign, seed 1, five arms | 1× H200 |
-| 5 | Calibration, calling, seed 2–3 stability | H200 + laptop |
-| 6 | Priming-target ranking | laptop |
+| 1 | ESMFold over 116 viral proteins, AF2 rescue under pLDDT 75 | 1× a40, `ckpt-all` |
+| 2 | Merizo domains, GPU Foldseek vs PDB / AFDB50 / **BFVD** / CATH50 → fold-family calls | 1× a40, `ckpt-all` |
+| 3 | Size the six arms, build the campaign bundle | laptop |
+| 4 | One MSA per unique chain | **laptop — the long pole** |
+| 5 | Boltz-2 campaign, seed 1, six arms | 32× a40, `ckpt-all` |
+| 6 | Calibration, calling, seed 2–3 stability | laptop |
+| 7 | Priming-target ranking | laptop |
+
+**The bottleneck is not the GPUs.** Checkpoint GPU time is free, so the campaign is sized by
+the science rather than by an allowance: ~2,400 pairs is about 145 A40-hours, which is ~4.5 h
+wall across 32 concurrent tasks. The alignments that feed it take ~17 h on a laptop. Phase 4
+is the schedule.
 
 **Phase 2 is the hinge.** BFVD is the viral fold database; a malacoherpesvirus protein with
 no sequence relative may still land on a herpesvirus fold. Those calls are what make a
@@ -96,7 +102,7 @@ and the screen is weaker.
 
 ## 5. The co-folding campaign
 
-Boltz-2 2.2.1, one seed for the primary call. Five arms:
+Boltz-2 2.2.1, one seed for the primary call. Six arms:
 
 | Arm | Definition | Purpose |
 |---|---|---|
@@ -105,17 +111,43 @@ Boltz-2 2.2.1, one seed for the primary call. Five arms:
 | **R1** | grid: 48 viral × 16 background host genes | background rate |
 | **R2** | random sample of all panel pairs | panel-level background |
 | **C** | shuffled viral chain | metric floor |
+| **P** | solved PDB complexes, re-folded | **what a true interface scores** |
+
+**P is not optional.** The negative arms can only say what noise looks like; a threshold needs
+both ends. Each candidate has to be opened and checked to contain both partners, because
+deposit titles lie — PDB 3FPT is titled as an Evasin-1/CCL3 complex but contains only
+Evasin-1. `data/positive_controls.tsv` is currently empty, and `02_pair_design.py` says so
+loudly rather than quietly running a campaign that cannot be calibrated.
 
 R1 is a **grid rather than a sample** for the same reason the louse campaign used one:
 alignments are per chain, so 48 + 16 = 64 alignments buy 768 runs. It also means confidence
 intervals cluster on viral chains, not pairs, which is the honest unit — 32 hits from one
 viral protein is one finding, not 32.
 
-**Sizing is not asserted; it is measured.** Phase 3 times ~60 real pairs and fits seconds
-against combined residue count. Provisionally, scaling the louse campaign's 74 s/run up for
-larger constructs and down for H200 over A40 gives roughly 90 s and about 4,000 runs inside
-the 100 free GPU-hours — but that is an assumption, and `scripts/02_pair_design.py` refuses
-to emit a campaign over budget unless `CAMPAIGN_ALLOW_PAID=1`.
+**Sizing is a prior until one real pair is timed.** Runtime follows
+`t ≈ k·(20 + 0.00012·N² + 0.05·N)` seconds for N combined residues, k ≈ 1.8 for an A40. That
+prior carried over directly from the louse campaign, which was already measured in A40-hours.
+Before the array is let loose, one real pair is folded at production settings and the whole
+manifest rescaled by measured/modelled — in the louse case that ratio was 0.60, i.e. the model
+was 67% pessimistic. No special code is needed: give the runner a stride of 1
+(`--task-id 0 --ntasks <total> --batch 1`).
+
+### Surviving a preemptible queue
+
+ckpt requeues GPU jobs every **8–9 hours regardless of preemption**, and bumps them whenever
+an owner reclaims the node. DMTCP does not checkpoint GPU jobs, so resumption has to come from
+the job's own structure. Three properties, all load-bearing:
+
+1. **Strided ownership** — task *i* takes rows where `index % ntasks == i`. No shared state, no
+   lock file to go stale when a task is killed mid-write.
+2. **Skip-if-done** — every pass re-reads the run list and drops runs whose structure already
+   exists. A requeued task loses at most the batch in flight.
+3. **Write-then-rename** — outputs land on `<uid>.ext.part` and are `os.replace`'d into place,
+   atomic on POSIX; the structure file is copied **last**, so its presence means the whole run
+   landed.
+
+A run that OOMs is retried once at reduced MSA depth and **flagged**. Those ran at different
+settings, so they are excluded from control calibration rather than quietly pooled.
 
 Anything whose combined length exceeds `COFOLD_MAX_TOKENS` (1,400) is cut to domains first.
 This is what keeps a 1,878 aa viral protein against a 700 aa host protein from eating the
@@ -174,6 +206,8 @@ only thing that converts a shortlist into a target.
 |---|---|
 | Phase 2 returns no confident viral fold calls | F1 arm collapses; fall back to axis-matched only, and say so |
 | rna_sensing never enters the screen | the poly(I:C) link is untestable here; report it as a limitation, not a gap |
-| Campaign exceeds 100 GPU-h | benchmark-driven sizing; paid overrun needs an explicit flag |
+| Campaign stalls behind owner reclaims on ckpt | strided, resumable runner; Tillicum's 100 free H200-hours stay in reserve |
+| No verified positive controls | `02_pair_design.py` reports an empty P arm; thresholds are not defensible without it |
+| MSA generation is the schedule, not the folding | resumable and restartable; 691 chains ≈ 17 h, run overnight |
 | Reference genome is not the field strain | listed as an open decision; microvariant genomes are the fix |
 | Hits cluster on one viral protein | intervals cluster on viral chains, so this shows up rather than inflating |

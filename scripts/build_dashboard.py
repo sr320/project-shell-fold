@@ -41,6 +41,7 @@ ARM_LABELS = {
     "R1": "Random grid",
     "R2": "Random panel sample",
     "C": "Shuffled control",
+    "P": "Positive control",
 }
 
 GANNET_DOWN = []
@@ -267,7 +268,9 @@ def check_sources(env):
 
 
 def main():
+    # klone ckpt is the primary target; tillicum.env is kept for the fallback values.
     env = read_env(REPO / "config" / "tillicum.env")
+    env.update(read_env(REPO / "config" / "klone.env"))
     phases_cfg = yaml.safe_load((REPO / "data" / "phases.yaml").read_text())
     panel_cfg = yaml.safe_load((REPO / "data" / "host_panel.yaml").read_text())
 
@@ -291,8 +294,11 @@ def main():
         commit = ""
 
     s = (phase0 or {}).get("summary", {})
-    budget = num(env.get("GPU_HOUR_BUDGET"), 100)
-    spent = (downstream["sizing"] or {}).get("total_gpu_hours", 0)
+    planned = (downstream["sizing"] or {}).get("total_gpu_hours", 0)
+    tasks = int(num(env.get("CKPT_ARRAY_TASKS"), 32))
+    # Unique chains drive the MSA step, which is the project's critical path.
+    chain_rows = tsv_rows(find_output("results/phase3_sizing/chain_registry.tsv", gannet)[0])
+    msa_batch = int(num(env.get("MSA_BATCH"), 20))
 
     data = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -305,17 +311,22 @@ def main():
         "oshv1_accession": env.get("OSHV1_ACCESSION", "NC_005881.2"),
         "gigas_accession": env.get("GIGAS_ACCESSION", "GCF_963853765.1"),
         "compute": {
-            "cluster": "UW Hyak Tillicum",
-            "account": env.get("HYAK_ACCOUNT", ""),
-            "partition": env.get("GPU_PARTITION", ""),
-            "gpu": "NVIDIA H200 141 GB HBM3",
+            "cluster": "UW Hyak klone",
+            "account": env.get("KLONE_ACCOUNT", "srlab"),
+            "partition": env.get("CKPT_PARTITION", "ckpt-all"),
+            "gpu": "NVIDIA A40 48 GB (ckpt, preemptible)",
+            "gpu_alt": env.get("CKPT_GPU_ALT", ""),
             "boltz_version": env.get("BOLTZ_VERSION", ""),
-            "gpu_hour_budget": budget,
-            "gpu_hours_planned": spent,
+            "preemptible": True,
+            "array_tasks": tasks,
+            "gpu_hours_planned": planned,
+            "wall_hours_estimate": round(planned / max(1, tasks), 1) if planned else 0,
+            "unique_chains": len(chain_rows),
+            "msa_hours_estimate": round(len(chain_rows) / max(1, msa_batch) * 0.5)
+                                  if chain_rows else 0,
             "cofold_max_tokens": int(num(env.get("COFOLD_MAX_TOKENS"), 1400)),
-            "call_ipsae_min": num(env.get("CALL_IPSAE_MIN"), 0.70),
-            "call_ifplddt_min": num(env.get("CALL_IFPLDDT_MIN"), 78.0),
             "plddt_cutoff": num(env.get("ESMFOLD_PLDDT_CUTOFF"), 75.0),
+            "fallback_cluster": "UW Hyak Tillicum (gpu-h200, 100 free GPU-hours)",
         },
         "phases": phases,
         "open_decisions": phases_cfg.get("open_decisions", []),

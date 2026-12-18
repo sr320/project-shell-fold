@@ -373,8 +373,8 @@ def main():
     print(f"  {summary['oshv1_unique_proteins']} viral x {summary['host_panel_proteins']} panel "
           f"= {summary['panel_pairs_before_fold_matching']:,} candidate pairs "
           f"(all-vs-all would be {summary['naive_all_vs_all_pairs']:,})")
-    print("  phase 2 cuts this again by fold-family matching; phase 3 is what fits in "
-          f"{os.environ.get('GPU_HOUR_BUDGET', '100')} GPU-hours.")
+    print("  phase 2 cuts this again by fold-family matching; phase 3 designs the arms "
+          "and phase 4 builds one alignment per unique chain.")
 
 
 if __name__ == "__main__":

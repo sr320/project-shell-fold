@@ -9,3 +9,7 @@ logs/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Campaign bundle: rebuilt by scripts/build_bundle.py, and its MSA/YAML payload is
+# large and machine-generated. The templates it is built FROM live in bundle_src/.
+bundle/
