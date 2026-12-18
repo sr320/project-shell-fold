@@ -48,6 +48,20 @@ approx_size () {
 FS="apptainer exec ${APPTAINER_LOGIN_FLAGS:-} -B ${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED} \
     ${CONTAINER_DIR}/foldseek_gpu.sif ${FOLDSEEK_BIN}"
 
+# Refuse to run twice at once. Two copies share every path: the same per-database
+# tmp dir, which each deletes on entry, and the same <db>.partial names, which each
+# renames out from under the other. The result is a database that downloads and
+# extracts correctly and is then gone before padding, leaving only a stray .version
+# file and a padding step reporting its input does not exist -- which looks like a
+# bad mirror and is really two runs stepping on each other.
+LOCK="${FOLDSEEK_DB_DIR}/.fetch.lock"
+mkdir -p "${FOLDSEEK_DB_DIR}"
+exec 9>"${LOCK}"
+if ! flock -n 9; then
+  echo "another fetch_foldseek_dbs.sh is already running (lock: ${LOCK}); exiting."
+  exit 1
+fi
+
 echo "destination: ${FOLDSEEK_DB_DIR}"
 df -h "${FOLDSEEK_DB_DIR}" | tail -1 | awk '{print "available:   " $4}'
 echo
