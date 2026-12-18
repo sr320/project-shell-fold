@@ -94,46 +94,69 @@ for DB in ${DBS}; do
     mkdir -p "${DL_TMP}"
     # Download into .partial and rename, so an interrupted transfer is never mistaken
     # for a finished database on the next run.
+    # Clear any half-built state from a previous attempt. foldseek can die partway
+    # ("Error: mv died") having ALREADY moved some files into the destination as
+    # <db>.partial*, leaving the set split between here and tmp; a later attempt that
+    # sees only one half assembles a database missing pieces.
+    rm -f "${RAW}".partial* "${RAW}" "${RAW}"_* 2>/dev/null || true
+
     ${FS} databases "${NAME}" "${RAW}.partial" "${DL_TMP}" || true
 
-    # Do NOT trust that exit status. `foldseek databases` returns 0 even when it has
-    # moved nothing at all. The BFVD tarball unpacks into a nested bfvd_foldseekdb/
-    # directory while this build's catalogue script expects the files flat at
-    # <tmp>/bfvd, so every internal mvdb matches nothing, finishes in 0ms, and the
-    # command reports success having produced only a .version marker. Check for the
-    # actual database file instead, and recover it from wherever tar really put it.
-    if [[ ! -s "${RAW}.partial" ]]; then
-      echo "[${DB}] foldseek reported success but produced no database; recovering"
-      # The real database is the file named <something> that has a .dbtype sibling.
-      SRC="$(find "${DL_TMP}" -maxdepth 3 -type f -name '*.dbtype' \
-             ! -name '*_ss.dbtype' ! -name '*_ca.dbtype' ! -name '*_h.dbtype' \
-             -printf '%p\n' 2>/dev/null | head -1)"
-      if [[ -z "${SRC}" ]]; then
-        echo "[${DB}] download FAILED: no database found under ${DL_TMP}"
-        continue
-      fi
-      PREFIX="${SRC%.dbtype}"
+    # Do NOT trust that exit status. `foldseek databases` returns 0 having moved
+    # nothing at all: the BFVD tarball unpacks into a nested bfvd_foldseekdb/ dir
+    # while this build expects the files flat at <tmp>/bfvd, so each internal mvdb
+    # matches nothing, finishes in 0ms, and the command still reports success.
+    #
+    # Assemble from BOTH places, because a partial failure leaves files in each:
+    # whatever reached the destination as <db>.partial*, plus whatever is still in
+    # tmp under whatever directory tar actually created.
+    for f in "${RAW}".partial*; do
+      [[ -e "${f}" ]] || continue
+      mv -f "${f}" "${f/.partial/}"
+    done
+    # Pull in anything still sitting in tmp, mapping its prefix onto ${DB}.
+    SRC="$(find "${DL_TMP}" -maxdepth 3 -type f -name '*.dbtype' \
+           ! -name '*_ss.dbtype' ! -name '*_ca.dbtype' ! -name '*_h.dbtype' \
+           ! -name '*_seq.dbtype' -printf '%p\n' 2>/dev/null | head -1)"
+    if [[ -n "${SRC}" ]]; then
+      PREFIX="${SRC%.dbtype}"; BASE="${PREFIX##*/}"
       for f in "${PREFIX}"*; do
-        mv -f "${f}" "${FOLDSEEK_DB_DIR}/$(basename "${f/${PREFIX##*/}/${DB}}")"
+        [[ -e "${f}" ]] || continue
+        TARGET="${FOLDSEEK_DB_DIR}/${DB}$(basename "${f}" | sed "s/^${BASE}//")"
+        [[ -e "${TARGET}" ]] || mv -f "${f}" "${TARGET}"
       done
-    else
-      for f in "${RAW}.partial"*; do mv -f "${f}" "${f/.partial/}"; done
     fi
     rm -rf "${DL_TMP}"
 
-    if [[ ! -s "${RAW}" ]]; then
-      echo "[${DB}] FAILED: ${RAW} still missing after recovery; skipping"
+    # Verify the pieces padding and search actually need. Checking only ${RAW} is
+    # not enough: a set missing its header DB gets all the way to makepaddedseqdb
+    # before failing with "needs header information", which reads as a padding bug.
+    MISSING=""
+    for part in "" ".dbtype" ".index" "_h" "_h.dbtype" "_h.index" "_ss" "_ca"; do
+      [[ -e "${RAW}${part}" ]] || MISSING="${MISSING} ${DB}${part}"
+    done
+    if [[ -n "${MISSING}" ]]; then
+      echo "[${DB}] FAILED: incomplete database, missing:${MISSING}"
+      echo "       Leaving what arrived in place for inspection; re-run to retry."
       continue
     fi
+    echo "[${DB}] database complete"
   else
     echo "[${DB}] raw database already present"
   fi
 
   # GPU Foldseek requires a padded database; --gpu 1 against an unpadded one fails.
   echo "[${DB}] padding for GPU search"
-  ${FS} makepaddedseqdb "${RAW}" "${PAD}.partial"
-  for f in "${PAD}.partial"*; do mv -f "${f}" "${f/.partial/}"; done
-  echo "[${DB}] ready"
+  ${FS} makepaddedseqdb "${RAW}" "${PAD}.partial" || true
+  for f in "${PAD}.partial"*; do
+    [[ -e "${f}" ]] || continue
+    mv -f "${f}" "${f/.partial/}"
+  done
+  if [[ -e "${PAD}" ]]; then
+    echo "[${DB}] ready"
+  else
+    echo "[${DB}] FAILED: padding produced no ${DB}_pad"
+  fi
 done
 
 echo
