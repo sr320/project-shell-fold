@@ -43,8 +43,10 @@ approx_size () {
   esac
 }
 
-FS="apptainer exec --nv -B ${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED} \
-    ${GS_PROJECT}/containers/foldseek_gpu.sif ${FOLDSEEK_BIN}"
+# --nv is deliberately absent: this downloads and pads databases, which is CPU and
+# I/O work, and login nodes have no GPU to offer anyway.
+FS="apptainer exec ${APPTAINER_LOGIN_FLAGS:-} -B ${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED} \
+    ${CONTAINER_DIR}/foldseek_gpu.sif ${FOLDSEEK_BIN}"
 
 echo "destination: ${FOLDSEEK_DB_DIR}"
 df -h "${FOLDSEEK_DB_DIR}" | tail -1 | awk '{print "available:   " $4}'
