@@ -19,6 +19,7 @@ Output   results/phase2_foldseek/viral_fold_calls.tsv
 """
 import csv
 import io
+import os
 import re
 import sys
 from collections import defaultdict
@@ -31,32 +32,41 @@ P2 = REPO / "results" / "phase2_foldseek"
 COLS = ["query", "target", "fident", "alnlen", "evalue", "bits",
         "qcov", "tcov", "alntmscore", "prob", "theader"]
 
+# Minimum Foldseek hit quality cutoffs. Without these, weak/random hits with
+# matching keywords pollute viral_fold_calls.tsv and the F1 arm.
+MIN_PROB = float(os.environ.get("FOLDSEEK_MIN_PROB", 0.5))
+MIN_TM = float(os.environ.get("FOLDSEEK_MIN_TM", 0.4))
+MAX_EVALUE = float(os.environ.get("FOLDSEEK_MAX_EVALUE", 1e-3))
+MIN_QCOV = float(os.environ.get("FOLDSEEK_MIN_QCOV", 0.25))
+
 # Database weight. A viral-fold hit is worth more than a generic one.
 DB_WEIGHT = {"bfvd": 1.25, "pdb": 1.0, "afdb50": 0.95, "cath50": 0.9}
 
 # fold family -> (header patterns, host axis it would be expected to engage).
-# The axis mapping is a hypothesis, stated here rather than invented later.
+# Ordered from most specific structural/core-replication folds first so viral
+# DNA helicase-primases and capsid maturation proteases are not misassigned to
+# host immune axes.
 FAMILIES = [
-    ("ring_e3_ligase",      r"RING|E3 ubiquitin|U-box|TRIM",                 "ubiquitin"),
-    ("deubiquitinase",      r"deubiquitinase|ubiquitin.{0,12}hydrolase|USP|OTU", "ubiquitin"),
-    ("bir_iap_like",        r"\bBIR\b|inhibitor of apoptosis|IAP",           "apoptosis"),
-    ("bcl2_like",           r"Bcl-2|BH3|apoptosis regulator",                "apoptosis"),
-    ("caspase_like",        r"caspase|CARD domain|peptidase C14",            "apoptosis"),
-    ("tir_domain",          r"TIR domain|Toll/interleukin",                  "tlr_signaling"),
-    ("death_fold",          r"death domain|DED |pyrin domain",               "traf_tnf"),
-    ("traf_meprin",         r"\bTRAF\b|MATH domain|meprin",                  "traf_tnf"),
-    ("ankyrin_repeat",      r"ankyrin repeat",                               "irf_nfkb"),
-    ("nucleotidyltransferase", r"nucleotidyltransferase|cGAS|OAS1|2'-5'",    "dna_sensing"),
-    ("dsrna_binding",       r"dsRNA.{0,12}binding|double-stranded RNA",      "rna_sensing"),
-    ("helicase",            r"helicase|DEAD box|DExD",                       "rna_sensing"),
-    ("lectin_fold",         r"lectin|fibrinogen|C1q|galectin",               "recognition"),
-    ("ig_like_adhesion",    r"immunoglobulin.{0,12}like|cadherin|integrin|fibronectin type III", "entry_adhesion"),
-    ("membrane_glycoprotein", r"glycoprotein|envelope|fusion protein|class I|class III", "entry_adhesion"),
-    ("chaperone_fold",      r"heat shock|chaperone|Hsp70|Hsp90|J-domain",    "chaperone"),
-    ("protease",            r"protease|peptidase|proteinase",                "ubiquitin"),
-    ("capsid_fold",         r"capsid|major capsid|portal|HK97|triplex",      ""),
-    ("polymerase_fold",     r"polymerase|primase|terminase|helicase-primase", ""),
-    ("nuclease",            r"nuclease|exonuclease|endonuclease",            ""),
+    ("capsid_fold",            r"capsid|major capsid|portal|HK97|triplex|assemblin|maturation protease", ""),
+    ("polymerase_fold",        r"polymerase|primase|terminase|helicase-primase|DNA helicase",            ""),
+    ("nuclease",               r"nuclease|exonuclease|endonuclease",                                     ""),
+    ("ring_e3_ligase",         r"\bRING\b|E3 ubiquitin|U-box|\bTRIM\b",                                  "ubiquitin"),
+    ("deubiquitinase",         r"deubiquitinase|ubiquitin.{0,12}hydrolase|\bUSP\d|\bOTU\b",              "ubiquitin"),
+    ("bir_iap_like",           r"\bBIR\b|inhibitor of apoptosis|\bIAP\b",                                "apoptosis"),
+    ("bcl2_like",              r"Bcl-2|\bBH3\b|apoptosis regulator",                                     "apoptosis"),
+    ("caspase_like",           r"caspase|peptidase C14",                                                 "apoptosis"),
+    ("tir_domain",             r"TIR domain|Toll/interleukin",                                           "tlr_signaling"),
+    ("death_fold",             r"death domain|death effector domain|\bDED\b|pyrin domain",               "traf_tnf"),
+    ("traf_meprin",            r"\bTRAF\b|MATH domain|meprin",                                           "traf_tnf"),
+    ("ankyrin_repeat",         r"ankyrin repeat",                                                        "irf_nfkb"),
+    ("nucleotidyltransferase", r"nucleotidyltransferase|cGAS|OAS1|2'-5'",                                "dna_sensing"),
+    ("dsrna_binding",          r"dsRNA.{0,12}binding|double-stranded RNA",                               "rna_sensing"),
+    ("rna_helicase",           r"RNA helicase|DEAD box|DExD|RIG-I",                                      "rna_sensing"),
+    ("lectin_fold",            r"lectin|fibrinogen|C1q|galectin",                                        "recognition"),
+    ("ig_like_adhesion",       r"immunoglobulin.{0,12}like|cadherin|integrin|fibronectin type III",      "entry_adhesion"),
+    ("membrane_glycoprotein",  r"envelope glycoprotein|surface glycoprotein|viral fusion|class (I|III) fusion", "entry_adhesion"),
+    ("chaperone_fold",         r"heat shock|chaperone|Hsp70|Hsp90|J-domain",                             "chaperone"),
+    ("protease",               r"protease|peptidase|proteinase",                                         ""),
 ]
 COMPILED = [(name, re.compile(pat, re.I), axis) for name, pat, axis in FAMILIES]
 
@@ -98,21 +108,30 @@ def main():
 
     best = {}
     seen_any = False
+    n_filtered = 0
     for unit in ("fulllength", "domains"):
         for db, weight in DB_WEIGHT.items():
             for r in rows_of(P2 / f"{unit}_vs_{db}.tsv"):
                 seen_any = True
+                prob = num(r.get("prob"))
+                tm = num(r.get("alntmscore"))
+                ev = num(r.get("evalue"), 1.0)
+                qcov = num(r.get("qcov"))
+                if prob < MIN_PROB or tm < MIN_TM or ev > MAX_EVALUE or qcov < MIN_QCOV:
+                    n_filtered += 1
+                    continue
                 family, axis = classify(r.get("theader", ""))
                 if not family:
                     continue
-                # A protein is identified by its accession; a Merizo domain file is
-                # named <accession>_<n>.pdb, so strip the domain suffix to group them.
                 q = re.sub(r"\.pdb$", "", r.get("query", ""))
-                prot = re.sub(r"_\d+$", "", q)
-                score = weight * (num(r.get("alntmscore")) + num(r.get("prob")))
-                prev = best.get(prot)
+                # Strip Merizo domain suffix only for domain queries; keep one call per
+                # query unit so multi-domain viral proteins do not lose secondary domains.
+                prot = re.sub(r"_(?:domain)?\d+$", "", q) if unit == "domains" else q
+                call_key = (prot, q)
+                score = weight * (tm + prob)
+                prev = best.get(call_key)
                 if prev is None or score > prev["score"]:
-                    best[prot] = {
+                    best[call_key] = {
                         "protein_id": prot,
                         "orf": orf_of.get(prot, ""),
                         "unit": unit,
@@ -120,8 +139,8 @@ def main():
                         "fold_family": family,
                         "maps_to_axis": axis,
                         "source_db": db,
-                        "alntmscore": num(r.get("alntmscore")),
-                        "prob": num(r.get("prob")),
+                        "alntmscore": tm,
+                        "prob": prob,
                         "fident": num(r.get("fident")) * 100,
                         "evalue": r.get("evalue", ""),
                         "target_header": (r.get("theader") or "")[:160],

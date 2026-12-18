@@ -30,6 +30,7 @@ Writes data/positive_controls.tsv and data/positive_controls.faa.
 import argparse
 import json
 import os
+import re
 import ssl
 import sys
 import time
@@ -42,6 +43,17 @@ DATA = REPO / "data"
 SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query"
 API = "https://data.rcsb.org/rest/v1/core"
 UA = {"User-Agent": "shell-fold-controls"}
+BOLTZ2_CUTOFF = "2023-06-01"
+NONSTANDARD_AA = re.compile(r"[^ACDEFGHIKLMNPQRSTVWY]")
+
+# Excluded host descriptions: antibodies/Fabs/nanobodies are not host immune signaling
+# targets, and suicide-substrate inhibitors (p35, CrmA, serpins) rely on cleavage-trapped
+# covalent intermediates that co-folding cannot represent.
+EXCLUDE_DESC_RE = re.compile(
+    r"\b(antibody|immunoglobulin|fab|fv|scfv|nanobody|vhh|heavy chain|light chain|"
+    r"serpin|crma|early 35 kda|p35)\b",
+    re.I,
+)
 
 # Searched per host axis, so the controls resemble the screen rather than being
 # whatever complexes happened to come to mind: a viral immunomodulator bound to a
@@ -54,32 +66,27 @@ QUERIES = [
     ("recognition", "viral immunoevasin MHC class I receptor complex"),
     ("recognition", "viral chemokine binding protein complex"),
     ("recognition", "cytomegalovirus natural killer receptor ligand complex"),
-    ("apoptosis", "viral Bcl-2 BH3 host complex"),
-    ("apoptosis", "viral caspase inhibitor host complex"),
+    ("apoptosis", "viral Bcl-2 host complex"),
+    ("apoptosis", "viral inhibitor apoptosis host complex"),
     ("ubiquitin", "viral ubiquitin ligase host substrate complex"),
     ("autophagy", "viral Bcl-2 Beclin complex"),
-    ("chaperone", "viral protein host chaperone complex"),
-    ("apoptosis", "baculovirus p35 caspase complex"),
-    ("apoptosis", "poxvirus CrmA serpin caspase complex"),
+    ("chaperone", "viral protein Hsp70 Hsp90 chaperone complex"),
     ("dna_sensing", "viral inhibitor cGAS STING complex"),
     ("dna_sensing", "viral antagonist interferon signalling complex"),
+    ("antiviral_effector", "viral protein host antiviral effector complex"),
 ]
 
 # Candidates nominated by name rather than by search. Full-text search misses good
 # entries -- 3CL3 (KSHV vFLIP bound to human NEMO) is a clean two-domain complex on
-# the NF-kB axis and no query above surfaced it -- and the axes that lost every hit
-# to the peptide floor are exactly the ones worth seeding by hand.
+# the NF-kB axis and no query above surfaced it.
 #
 # These are NOT trusted any more than search hits. Each goes through inspect() and is
-# dropped, with its reason recorded, if the deposit does not hold up. Being on this
-# list buys a candidate a look, nothing else.
+# dropped, with its reason recorded, if the deposit does not hold up.
 SEED_IDS = [
     ("irf_nfkb", "3CL3"),      # KSHV vFLIP : human IKK-gamma/NEMO
-    ("apoptosis", "1I4E"),     # baculovirus p35 : caspase-3
-    ("apoptosis", "1CP3"),
-    ("traf_tnf", "4ODJ"),
-    ("recognition", "3D2U"),
-    ("ubiquitin", "2B5L"),
+    ("traf_tnf", "1JMA"),      # HSV-1 gD : human HVEM
+    ("recognition", "3D2U"),   # HCMV UL18 : human B2M
+    ("ubiquitin", "2B5L"),     # SV5 V : human DDB1
 ]
 
 VIRUS_WORDS = ("virus", "viral", "viridae", "phage", "virinae")
@@ -144,7 +151,14 @@ def ctx():
                "`pip install --upgrade certifi`.")
 
 
-CTX = ctx()
+CTX = None
+
+
+def get_ctx():
+    global CTX
+    if CTX is None:
+        CTX = ctx()
+    return CTX
 
 
 def fetch(url, payload=None, tries=3):
@@ -152,11 +166,13 @@ def fetch(url, payload=None, tries=3):
     hdrs = dict(UA)
     if data:
         hdrs["Content-Type"] = "application/json"
+    c = get_ctx()
     for i in range(tries):
         try:
             req = urllib.request.Request(url, data=data, headers=hdrs)
-            with urllib.request.urlopen(req, timeout=60, context=CTX) as r:
-                return json.loads(r.read().decode())
+            with urllib.request.urlopen(req, timeout=60, context=c) as r:
+                body = r.read().decode().strip()
+                return json.loads(body) if body else None
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
@@ -169,16 +185,21 @@ def fetch(url, payload=None, tries=3):
     return None
 
 
-def search(text, rows=8):
+def search(text, rows=8, after_date=None):
     """Entries matching `text` that hold at least two protein entities."""
+    nodes = [
+        {"type": "terminal", "service": "full_text",
+         "parameters": {"value": text}},
+        {"type": "terminal", "service": "text", "parameters": {
+            "attribute": "rcsb_entry_info.polymer_entity_count_protein",
+            "operator": "greater_or_equal", "value": 2}},
+    ]
+    if after_date:
+        nodes.append({"type": "terminal", "service": "text", "parameters": {
+            "attribute": "rcsb_accession_info.initial_release_date",
+            "operator": "greater", "value": after_date}})
     q = {
-        "query": {"type": "group", "logical_operator": "and", "nodes": [
-            {"type": "terminal", "service": "full_text",
-             "parameters": {"value": text}},
-            {"type": "terminal", "service": "text", "parameters": {
-                "attribute": "rcsb_entry_info.polymer_entity_count_protein",
-                "operator": "greater_or_equal", "value": 2}},
-        ]},
+        "query": {"type": "group", "logical_operator": "and", "nodes": nodes},
         "return_type": "entry",
         "request_options": {"paginate": {"start": 0, "rows": rows}},
     }
@@ -206,10 +227,14 @@ def inspect(pdb_id, cap):
     if any("COMPUTATIONAL" in m.upper() for m in methods):
         return None, f"computed structure model ({'/'.join(methods)})"
 
+    rel_date = ((entry.get("rcsb_accession_info") or {}).get("initial_release_date") or "")[:10]
+
     ids = (entry.get("rcsb_entry_container_identifiers", {})
                 .get("polymer_entity_ids") or [])
     if len(ids) < 2:
         return None, f"only {len(ids)} polymer entity in the deposit"
+    if len(ids) > 6:
+        return None, f"{len(ids)} polymer entities (large multi-subunit complex)"
 
     ents = []
     for eid in ids:
@@ -219,13 +244,16 @@ def inspect(pdb_id, cap):
         poly = p.get("entity_poly", {})
         if poly.get("rcsb_entity_polymer_type") != "Protein":
             continue
-        seq = (poly.get("pdbx_seq_one_letter_code_can") or "").replace("\n", "").strip()
-        if not seq:
+        seq = (poly.get("pdbx_seq_one_letter_code_can") or "").replace("\n", "").strip().upper()
+        if not seq or NONSTANDARD_AA.search(seq):
             continue
+        desc = (p.get("rcsb_polymer_entity", {}).get("pdbx_description") or "")[:70]
+        if EXCLUDE_DESC_RE.search(desc):
+            return None, f"excluded entity class ({desc})"
         orgs = [o.get("scientific_name") for o in p.get("rcsb_entity_source_organism", [])]
         ents.append({
             "eid": eid,
-            "desc": (p.get("rcsb_polymer_entity", {}).get("pdbx_description") or "")[:70],
+            "desc": desc,
             "seq": seq,
             "len": len(seq),
             "orgs": orgs,
@@ -233,10 +261,13 @@ def inspect(pdb_id, cap):
         })
 
     if len(ents) < 2:
-        return None, f"only {len(ents)} protein entity with a sequence"
+        return None, f"only {len(ents)} canonical protein entity with a sequence"
+    if len(ents) > 3:
+        return None, f"{len(ents)} protein entities (multi-subunit complex; pairwise contact unverified)"
 
     viral = [e for e in ents if e["viral"]]
-    host = [e for e in ents if not e["viral"]]
+    host = [e for e in ents if not e["viral"]
+            and not any("synthetic" in (o or "").lower() for o in e["orgs"])]
     if not viral:
         return None, f"no viral entity (organisms: {[o for e in ents for o in e['orgs']]})"
     if not host:
@@ -271,14 +302,42 @@ def inspect(pdb_id, cap):
         "viral_organism": "; ".join(x for x in v["orgs"] if x) or "?",
         "host_organism": "; ".join(x for x in h["orgs"] if x) or "?",
         "method": "/".join(methods),
+        "release_date": rel_date,
+        "post_boltz2_cutoff": "1" if (rel_date and rel_date > BOLTZ2_CUTOFF) else "0",
         "description": f"{v['desc']} + {h['desc']}",
         "verified_both_chains": "1",
         "_herpes": any(w in (v["orgs"][0] or "").lower() if v["orgs"] else False
                        for w in HERPES_WORDS),
-        "_key": (v["seq"][:60], h["seq"][:60]),
+        "_vseq": v["seq"],
+        "_hseq": h["seq"],
+        "_vdesc": re.sub(r"[^a-z0-9]+", " ", v["desc"].lower()).strip(),
+        "_hdesc": re.sub(r"[^a-z0-9]+", " ", h["desc"].lower()).strip(),
         "_seqs": {f"PC_{pdb_id}_{v['eid']}": v["seq"],
                   f"PC_{pdb_id}_{h['eid']}": h["seq"]},
     }, None
+
+
+def kmer_jaccard(a, b, k=5):
+    sa = {a[i:i + k] for i in range(max(0, len(a) - k + 1))}
+    sb = {b[i:i + k] for i in range(max(0, len(b) - k + 1))}
+    if not sa or not sb:
+        return 0.0
+    return len(sa & sb) / len(sa | sb)
+
+
+def is_redundant_complex(r, kept):
+    """Detect re-refinements, point mutants, and orthologous copies of the same complex."""
+    for prev in kept:
+        # High sequence overlap on BOTH partners (catches point mutants & N-term truncations)
+        if kmer_jaccard(r["_vseq"], prev["_vseq"]) >= 0.35 and kmer_jaccard(r["_hseq"], prev["_hseq"]) >= 0.35:
+            return True
+        # Orthologous copies of the exact same receptor-ligand complex (e.g. HSV-1/BoHV-1/SuHV-1 gD:Nectin-1)
+        if ("glycoprotein d" in r["_vdesc"] or r["_vdesc"] == "gd") and ("glycoprotein d" in prev["_vdesc"] or prev["_vdesc"] == "gd"):
+            if ("nectin" in r["_hdesc"] or "poliovirus receptor related" in r["_hdesc"]) and (
+                "nectin" in prev["_hdesc"] or "poliovirus receptor related" in prev["_hdesc"]
+            ):
+                return True
+    return False
 
 
 def main():
@@ -297,9 +356,13 @@ def main():
                 seen.add(pid)
                 cands.append((axis, pid))
         print(f"  {len(cands)} seeded by name (still verified like any other)\n")
+        # First search post-Boltz-2-cutoff (>2023-06-01) deposits to reduce training leakage,
+        # then broaden to all dates to fill axes with no recent structures.
         for axis, text in QUERIES:
-            hits = search(text)
-            print(f"  {len(hits):>2} hits  {axis:<16} {text}")
+            hits_new = search(text, rows=6, after_date=BOLTZ2_CUTOFF)
+            hits_all = search(text, rows=6)
+            hits = list(dict.fromkeys(hits_new + hits_all))
+            print(f"  {len(hits):>2} hits ({len(hits_new)} post-{BOLTZ2_CUTOFF})  {axis:<18} {text}")
             for h in hits:
                 if h not in seen:
                     seen.add(h)
@@ -323,26 +386,24 @@ def main():
             print(f"  drop   {pid}  {why}")
         time.sleep(0.2)
 
-    # Deduplicate. The searches overlap heavily and the PDB holds many re-refinements
-    # and point mutants of the same complex (vCCI:chemokine alone came back three
-    # times). Thirty-eight controls of which six are one complex would give a falsely
-    # narrow picture of what a true interface scores.
-    seen_pair, deduped, dropped_dup = set(), [], 0
-    for r in sorted(rows, key=lambda r: (not r["_herpes"],
+    # Deduplicate: prioritize post-cutoff (non-memorized) structures first, then
+    # herpesvirus complexes, then shorter combined length.
+    deduped, dropped_dup = [], 0
+    for r in sorted(rows, key=lambda r: (r["post_boltz2_cutoff"] != "1",
+                                         not r["_herpes"],
                                          r["chain_a_len"] + r["chain_b_len"])):
-        if r["_key"] in seen_pair:
+        if is_redundant_complex(r, deduped):
             dropped_dup += 1
-            rejected.append((r["pdb_id"], "duplicate of a complex already kept"))
+            rejected.append((r["pdb_id"], "redundant with a complex already kept"))
             continue
-        seen_pair.add(r["_key"])
         deduped.append(r)
     rows = deduped[:a.max]
     if dropped_dup:
-        print(f"\n  {dropped_dup} dropped as duplicate complexes")
+        print(f"\n  {dropped_dup} dropped as redundant complexes")
 
     cols = ["pdb_id", "axis", "chain_a_id", "chain_a_len", "chain_b_id", "chain_b_len",
-            "viral_organism", "host_organism", "method", "description",
-            "verified_both_chains"]
+            "viral_organism", "host_organism", "method", "release_date", "post_boltz2_cutoff",
+            "description", "verified_both_chains"]
     header = (
         "# Positive controls: solved virus-host complexes, re-folded at identical settings.\n"
         "#\n"

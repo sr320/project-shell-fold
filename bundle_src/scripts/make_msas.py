@@ -25,11 +25,14 @@ drives these lab hosts run.
 """
 import argparse
 import csv
+import io
 import json
-import random
+import os
 import sys
+import tarfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -38,16 +41,22 @@ UA = {"User-Agent": "shell-fold-msa"}
 MAX_SEQS = 8192     # exactly what Boltz consumes; dedup happens before truncation
 
 
-def post(url, data, timeout=120):
-    req = urllib.request.Request(url, data=data.encode(), headers=UA)
+def post(url, fields, timeout=120):
+    data = urllib.parse.urlencode(fields).encode("utf-8")
+    hdrs = dict(UA, **{"Content-Type": "application/x-www-form-urlencoded"})
+    req = urllib.request.Request(url, data=data, headers=hdrs)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode("utf-8", "replace")
+
+
+def get_bytes(url, timeout=120):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
 
 
 def get(url, timeout=120):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode("utf-8", "replace")
+    return get_bytes(url, timeout=timeout).decode("utf-8", "replace")
 
 
 def read_fasta(path):
@@ -93,10 +102,31 @@ def trim(a3m, max_seqs=MAX_SEQS):
     return "\n".join(kept) + "\n"
 
 
+def extract_a3m_from_tar(raw_bytes):
+    """Extract and merge .a3m alignments from the ColabFold MMseqs2 .tar.gz response."""
+    # Fallback: if a server or mock returns plain text A3M directly, accept it.
+    if raw_bytes.lstrip().startswith((b">", b"#")):
+        return raw_bytes.decode("utf-8", "replace").replace("\x00", "")
+    parts = []
+    with tarfile.open(fileobj=io.BytesIO(raw_bytes), mode="r:gz") as tf:
+        a3m_members = [m for m in tf.getmembers() if m.isfile() and m.name.endswith(".a3m")]
+        # Prefer uniref.a3m first so the query sequence and UniRef hits come before env DB hits.
+        a3m_members.sort(key=lambda m: (0 if "uniref" in m.name.lower() else 1, m.name))
+        for m in a3m_members:
+            fh = tf.extractfile(m)
+            if fh is None:
+                continue
+            txt = fh.read().decode("utf-8", "replace").replace("\x00", "")
+            if txt.strip():
+                parts.append(txt)
+    if not parts:
+        raise RuntimeError("downloaded archive contained no .a3m files")
+    return "\n".join(parts)
+
+
 def submit(seq, mode="env"):
     """Submit to the MMseqs2 server and poll until the result is ready."""
-    body = f"q=>q\n{seq}&mode={mode}"
-    out = post(f"{SERVER}/ticket/msa", body)
+    out = post(f"{SERVER}/ticket/msa", {"q": f">101\n{seq}\n", "mode": mode})
     tic = json.loads(out)
     tid = tic.get("id")
     if not tid:
@@ -105,7 +135,8 @@ def submit(seq, mode="env"):
         time.sleep(2)
         st = json.loads(get(f"{SERVER}/ticket/{tid}")).get("status")
         if st in ("COMPLETE", "COMPLETED"):
-            return get(f"{SERVER}/result/download/{tid}")
+            raw = get_bytes(f"{SERVER}/result/download/{tid}")
+            return extract_a3m_from_tar(raw)
         if st in ("ERROR", "UNKNOWN", "RATELIMIT"):
             raise RuntimeError(f"server said {st}")
     raise RuntimeError("timed out waiting for the server")
@@ -142,9 +173,12 @@ def main():
     for i, cid in enumerate(todo, 1):
         try:
             a3m = submit(seqs[cid])
-            (msa_dir / f"{cid}.a3m").write_text(trim(a3m, a.max_seqs))
-            depth = sum(1 for l in (msa_dir / f"{cid}.a3m").read_text().splitlines()
-                        if l.startswith(">"))
+            cleaned = trim(a3m, a.max_seqs)
+            dst = msa_dir / f"{cid}.a3m"
+            tmp = msa_dir / f"{cid}.a3m.part"
+            tmp.write_text(cleaned)
+            os.replace(tmp, dst)
+            depth = sum(1 for l in cleaned.splitlines() if l.startswith(">"))
             print(f"[{i}/{len(todo)}] {cid}: depth {depth}", flush=True)
         except Exception as e:
             failures.append((cid, str(e)))

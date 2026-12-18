@@ -18,9 +18,12 @@ import csv
 import hashlib
 import io
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
+
+NONSTANDARD_AA = re.compile(r"[^ACDEFGHIKLMNPQRSTVWY]")
 
 REPO = Path(__file__).resolve().parent.parent
 P0 = REPO / "results" / "phase0_triage"
@@ -84,11 +87,17 @@ def main():
     seqs.update(read_fasta(REPO / "data" / "positive_controls.faa"))
 
     seeds = ["1"] + [s for s in a.replicate_seeds.split(",") if s.strip()]
-    runs, used_chains, missing = [], set(), set()
+    runs, used_chains, missing, bad_aa = [], set(), set(), set()
     for p in pairs:
         A, B = p["viral_protein_id"], p["host_protein_id"]
         if A not in seqs or B not in seqs:
             missing.add(A if A not in seqs else B)
+            continue
+        if NONSTANDARD_AA.search(seqs[A].upper()):
+            bad_aa.add(A)
+            continue
+        if NONSTANDARD_AA.search(seqs[B].upper()):
+            bad_aa.add(B)
             continue
         used_chains.update((A, B))
         for s in seeds:
@@ -137,6 +146,9 @@ def main():
     if missing:
         print(f"  WARNING: {len(missing)} chains had no sequence and were dropped, "
               f"e.g. {sorted(missing)[:3]}")
+    if bad_aa:
+        print(f"  WARNING: {len(bad_aa)} chains had non-standard amino acids and were dropped, "
+              f"e.g. {sorted(bad_aa)[:3]}")
     print("\nNext, in order:")
     print(f"  python3 {out}/scripts/make_msas.py --bundle {out} --batch 20 --polite 3")
     print(f"  rsync -av --partial --progress {out} "

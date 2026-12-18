@@ -28,6 +28,7 @@ Outputs
   results/phase5_calls/arm_rates.tsv           per-arm hit rate with CI (dashboard)
   results/phase5_calls/hits.tsv                the passing pairs
 """
+import argparse
 import csv
 import io
 import os
@@ -43,7 +44,7 @@ OUT = REPO / "results" / "phase5_calls"
 
 # metric -> family. The call rule takes the best-performing metric from each family.
 FAMILY = {
-    "ipsae": "pae", "pdockq2": "pae", "iptm": "pae", "cross_group_iptm": "pae",
+    "ipsae": "pae", "pdockq2": "pae", "iptm": "pae", "iptm_groups": "pae",
     "interface_plddt": "plddt", "mean_plddt": "plddt",
     "pdockq": "descriptive", "buried_sasa": "never",
 }
@@ -90,10 +91,46 @@ def threshold_at_fpr(pos, neg, fpr=0.05):
     return cut, sens
 
 
-def depth_matched(rows, null_rows, key="msa_depth", min_depth=1000):
-    """The null, restricted to pairs whose alignments were deep enough to be comparable."""
-    deep = [r for r in null_rows if (num(r.get(key)) or 0) >= min_depth]
-    return deep if len(deep) >= 50 else null_rows
+def pair_msa_depth(r):
+    """Effective pair MSA depth: min(msa_depth_a, msa_depth_b), or msa_depth if present."""
+    d = num(r.get("msa_depth"))
+    if d is not None:
+        return d
+    da, db = num(r.get("msa_depth_a")), num(r.get("msa_depth_b"))
+    if da is not None and db is not None:
+        return min(da, db)
+    return da if da is not None else db
+
+
+def depth_matched(target_rows, null_rows):
+    """Match null pairs to the alignment-depth distribution of `target_rows`.
+
+    Restricts `null_rows` to pairs falling within the [10th, 90th] percentile depth band
+    of `target_rows` (with fallback to full `null_rows` if fewer than 20 null pairs fall
+    in-band or depth metadata is absent).
+    """
+    t_depths = sorted(d for d in (pair_msa_depth(r) for r in target_rows) if d is not None)
+    if not t_depths:
+        return null_rows
+    lo = t_depths[max(0, int(0.10 * len(t_depths)))]
+    hi = t_depths[min(len(t_depths) - 1, int(0.90 * len(t_depths)))]
+    matched = [r for r in null_rows
+               if (d := pair_msa_depth(r)) is not None and lo <= d <= hi]
+    return matched if len(matched) >= 20 else null_rows
+
+
+def normalize_row(r, arm_of):
+    """Normalize column aliases between collect_metrics.py and legacy phase4 tables."""
+    r = dict(r)
+    if not r.get("viral_protein_id") and r.get("chain_a"):
+        r["viral_protein_id"] = r["chain_a"]
+    if not r.get("host_protein_id") and r.get("chain_b"):
+        r["host_protein_id"] = r["chain_b"]
+    if not r.get("iptm_groups") and r.get("cross_group_iptm"):
+        r["iptm_groups"] = r["cross_group_iptm"]
+    r["arm"] = r.get("arm") or arm_of.get((r.get("viral_protein_id", ""),
+                                           r.get("host_protein_id", "")), "?")
+    return r
 
 
 def bootstrap_ci(pairs, is_hit, chain_key, iters=2000, seed=7):
@@ -115,19 +152,44 @@ def bootstrap_ci(pairs, is_hit, chain_key, iters=2000, seed=7):
 
 
 def main():
-    metrics = tsv(P4 / "metrics_seed1.tsv")
-    if not metrics:
-        sys.exit("no results/phase4_cofold/metrics_seed1.tsv yet; run the campaign first")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--metrics", default="",
+                    help="Path to metrics TSV (defaults to results/phase4_cofold/metrics_seed1.tsv "
+                         "or bundle/campaign_v1/results/metrics.tsv)")
+    ap.add_argument("--seeds23", default=str(P4 / "metrics_seeds23.tsv"))
+    ap.add_argument("--fpr", type=float, default=0.05)
+    a = ap.parse_args()
+
+    candidates = ([Path(a.metrics)] if a.metrics else
+                  [P4 / "metrics_seed1.tsv", REPO / "bundle" / "campaign_v1" / "results" / "metrics.tsv"])
+    src = next((p for p in candidates if p.exists()), None)
+    if src is None:
+        sys.exit("no metrics TSV found (checked results/phase4_cofold/metrics_seed1.tsv "
+                 "and bundle/campaign_v1/results/metrics.tsv); run collect_metrics.py first")
 
     arm_of = {(r["viral_protein_id"], r["host_protein_id"]): r["arm"]
               for r in tsv(P3 / "pairs_seed1.tsv")}
-    for r in metrics:
-        r["arm"] = r.get("arm") or arm_of.get((r["viral_protein_id"], r["host_protein_id"]), "?")
+    all_rows = [normalize_row(r, arm_of) for r in tsv(src)]
+    # Primary calls use seed 1 (or rows with no seed column).
+    metrics = [r for r in all_rows if (r.get("seed") or "1") == "1"]
+    if not metrics:
+        sys.exit(f"no seed-1 rows in {src}")
 
-    shuffled = [r for r in metrics if r["arm"] == "C"]
-    random_arm = [r for r in metrics if r["arm"] in ("R1", "R2")]
-    null = depth_matched(metrics, random_arm)
-    positives = [r for r in metrics if r["arm"] == "F1"] or [r for r in metrics if r["arm"] == "F2"]
+    # Exclude reduced-MSA OOM fallback runs from control calibration (different settings).
+    calib_rows = [r for r in metrics if str(r.get("oom_fallback", "0")).strip() not in ("1", "true", "yes")]
+    n_oom = len(metrics) - len(calib_rows)
+    if n_oom:
+        print(f"excluding {n_oom} oom_fallback=1 runs from control calibration")
+
+    shuffled = [r for r in calib_rows if r["arm"] == "C"]
+    random_arm = [r for r in calib_rows if r["arm"] in ("R1", "R2")]
+    positives = [r for r in calib_rows if r["arm"] == "P"]
+    if not positives:
+        sys.exit("no positive control (arm P) rows available for calibration. "
+                 "Refusing to calibrate thresholds on candidate arms F1/F2.")
+    if not random_arm:
+        sys.exit("no random null (arm R1/R2) rows available for calibration.")
+    null = depth_matched(positives, random_arm)
 
     OUT.mkdir(parents=True, exist_ok=True)
 
@@ -139,7 +201,7 @@ def main():
         if not pos or not neg:
             continue
         a_null, a_shuf = auroc(pos, neg), auroc(pos, shf)
-        cut, sens = threshold_at_fpr(pos, neg)
+        cut, sens = threshold_at_fpr(pos, neg, fpr=a.fpr)
         usable = family in ("pae", "plddt")
         if usable and a_null is not None:
             if family not in best or a_null > best[family][1]:
@@ -168,20 +230,28 @@ def main():
                                for c in cols) + "\n")
 
     (pae_m, _, pae_cut), (pl_m, _, pl_cut) = rule["pae"], rule["plddt"]
-    print(f"call rule re-derived here: {pae_m} >= {pae_cut:.4g} AND {pl_m} >= {pl_cut:.4g}")
 
     def is_hit(r):
-        a, b = num(r.get(pae_m)), num(r.get(pl_m))
-        return a is not None and b is not None and a >= pae_cut and b >= pl_cut
+        a_v, b_v = num(r.get(pae_m)), num(r.get(pl_m))
+        return a_v is not None and b_v is not None and a_v >= pae_cut and b_v >= pl_cut
 
-    # Seed stability, as a filter on hits only.
+    joint_fpr = sum(is_hit(r) for r in null) / len(null)
+    joint_rec = sum(is_hit(r) for r in positives) / len(positives)
+    print(f"call rule re-derived here (on arm P vs depth-matched R1/R2): "
+          f"{pae_m} >= {pae_cut:.4g} AND {pl_m} >= {pl_cut:.4g} "
+          f"(joint null FPR={joint_fpr:.3f}, P recall={joint_rec:.3f})")
+
+    # Seed stability, as a filter on hits only. Pull seeds 2/3 from metrics_seeds23.tsv
+    # or from non-seed-1 rows in the same metrics table.
     rep = defaultdict(list)
-    for r in tsv(P4 / "metrics_seeds23.tsv"):
+    rep_rows = [normalize_row(r, arm_of) for r in tsv(Path(a.seeds23))]
+    rep_rows += [r for r in all_rows if (r.get("seed") or "1") != "1"]
+    for r in rep_rows:
         rep[(r["viral_protein_id"], r["host_protein_id"])].append(is_hit(r))
 
     with open(OUT / "arm_rates.tsv", "w") as fh:
         fh.write("arm\tpairs\thits\trate_pct\tci_lo\tci_hi\tviral_chains\n")
-        for arm in ("F1", "F2", "R2", "R1", "C"):
+        for arm in ("P", "F1", "F2", "R2", "R1", "C"):
             rows = [r for r in metrics if r["arm"] == arm]
             if not rows:
                 continue
@@ -193,7 +263,7 @@ def main():
 
     with open(OUT / "hits.tsv", "w") as fh:
         fh.write("arm\tviral_protein_id\thost_protein_id\t"
-                 f"{pae_m}\t{pl_m}\tbsa_reported_only\tseeds_passed\tseed_stable_pct\n")
+                 f"{pae_m}\t{pl_m}\tbsa_reported_only\tseeds_passed\tseed_stable_pct\toom_fallback\n")
         for r in metrics:
             if not is_hit(r):
                 continue
@@ -202,7 +272,8 @@ def main():
             passed = 1 + sum(extra)
             stable = 100.0 * passed / (1 + len(extra))
             fh.write(f"{r['arm']}\t{key[0]}\t{key[1]}\t{num(r.get(pae_m)):.4g}\t"
-                     f"{num(r.get(pl_m)):.4g}\t{r.get('buried_sasa','')}\t{passed}\t{stable:.0f}\n")
+                     f"{num(r.get(pl_m)):.4g}\t{r.get('buried_sasa','')}\t{passed}\t"
+                     f"{stable:.0f}\t{r.get('oom_fallback', 0)}\n")
 
     print(f"wrote {OUT.relative_to(REPO)}/ — buried surface area is in the tables and in no rule")
 

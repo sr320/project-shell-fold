@@ -116,29 +116,57 @@ def seconds(model, tokens):
     return modelled_seconds(tokens, model["k"]) * model["ratio"]
 
 
+def fasta_lengths(path):
+    """Return {acc: length_aa} from a FASTA file."""
+    out, acc, n = {}, None, 0
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        if line.startswith(">"):
+            if acc:
+                out[acc] = n
+            acc, n = line[1:].split()[0], 0
+        else:
+            n += len(line.strip())
+    if acc:
+        out[acc] = n
+    return out
+
+
 def main():
     cap = int(os.environ.get("COFOLD_MAX_TOKENS", 1400))
     tasks = int(os.environ.get("CKPT_ARRAY_TASKS", 32))
     k = float(os.environ.get("COST_K", 1.8))
     seed = 20261218
+    arm_caps = {a: n for a, _, n in ARMS}
 
     viral = tsv(P0 / "oshv1_triage_table.tsv")
-    panel = [r for r in tsv(P0 / "host_panel_table.tsv") if r.get("held_for_domains") == "0"]
+    panel = [r for r in tsv(P0 / "host_panel_table.tsv")
+             if r.get("held_for_domains") == "0" and r.get("in_screen", "1") == "1"]
     if not viral or not panel:
         sys.exit("run scripts/00_fetch_and_triage.py first")
 
     vlen = {r["protein_id"]: int(r["length_aa"]) for r in viral}
+    # Include Merizo viral domains if Phase 2 has run, so >700 aa viral proteins enter as domains.
+    dom_lens = fasta_lengths(P2 / "domains.faa")
+    vlen.update(dom_lens)
     plen = {r["protein_id"]: int(r["length_aa"]) for r in panel}
     axes_of = {r["protein_id"]: r["axes"].split(",") for r in panel}
 
     # Fold-family calls, if phase 2 has run. Without them F1 cannot be built and the
     # campaign falls back to the axis-matched arm alone, which is a weaker screen.
     calls = tsv(P2 / "viral_fold_calls.tsv")
-    fold_family = {r["protein_id"]: r.get("fold_family", "") for r in calls}
-    family_axis = defaultdict(set)
+    viral_axes = defaultdict(set)
     for r in calls:
-        if r.get("fold_family") and r.get("maps_to_axis"):
-            family_axis[r["fold_family"]].add(r["maps_to_axis"])
+        ax = (r.get("maps_to_axis") or "").strip()
+        if not ax:
+            continue
+        qid = (r.get("query") or r.get("protein_id") or "").strip()
+        pid = (r.get("protein_id") or "").strip()
+        if qid in vlen:
+            viral_axes[qid].add(ax)
+        elif pid in vlen:
+            viral_axes[pid].add(ax)
 
     rng = random.Random(seed)
     model = fit_cost_model(k)
@@ -156,45 +184,63 @@ def main():
 
     # F1: fold-matched. Only buildable where phase 2 produced calls.
     f1 = []
-    if fold_family:
-        for v in vlen:
-            fam = fold_family.get(v)
-            if not fam:
-                continue
-            for ax in family_axis.get(fam, ()):
-                f1 += [(v, h) for h, axs in axes_of.items() if ax in axs]
-    designed["F1"] = draw(list(dict.fromkeys(f1)), dict((a, n) for a, _, n in ARMS)["F1"])
+    if viral_axes:
+        for v, axs_v in viral_axes.items():
+            for ax in axs_v:
+                f1 += [(v, h) for h, axs_h in axes_of.items() if ax in axs_h]
+    designed["F1"] = draw(list(dict.fromkeys(f1)), arm_caps["F1"])
 
-    # F2: axis-matched, excluding anything already in F1.
+    # F2: axis-stratified panel arm, excluding anything already in F1.
+    # Draws evenly across host axes (rather than letting the largest axes dominate)
+    # so F2 tests axis-level coverage cleanly against the unstratified R2 sample.
     taken = set(designed["F1"])
-    f2 = [(v, h) for v in vlen for h in plen if (v, h) not in taken]
-    designed["F2"] = draw(f2, dict((a, n) for a, _, n in ARMS)["F2"])
+    by_axis = defaultdict(list)
+    for h, axs in axes_of.items():
+        for ax in axs:
+            by_axis[ax].append(h)
+    axis_ids = sorted(by_axis)
+    f2_target = arm_caps["F2"]
+    per_axis_want = max(1, f2_target // max(1, len(axis_ids)))
+    f2_selected = []
+    f2_seen = set(taken)
+    for ax in axis_ids:
+        cand = [(v, h) for v in vlen for h in by_axis[ax]
+                if (v, h) not in f2_seen and pair_tokens(v, h) <= cap]
+        rng.shuffle(cand)
+        pick = cand[:per_axis_want]
+        f2_selected.extend(pick)
+        f2_seen.update(pick)
+    if len(f2_selected) < f2_target:
+        rem = [(v, h) for v in vlen for h in plen
+               if (v, h) not in f2_seen and pair_tokens(v, h) <= cap]
+        rng.shuffle(rem)
+        f2_selected.extend(rem[:f2_target - len(f2_selected)])
+    designed["F2"] = f2_selected[:f2_target]
 
     # R1: a grid, so alignments are paid per chain and intervals cluster on chains.
-    bg = []
-    bgf = P0 / "host_background.faa"
-    if bgf.exists():
-        bg = re.findall(r"^>(\S+)", bgf.read_text(), re.M)
-    vgrid = sorted(vlen)[:48]
+    # Viral chains are sampled randomly (seeded) rather than taking the first 48 ORFs,
+    # and actual background chain lengths are read from host_background.faa.
+    bg_lens = fasta_lengths(P0 / "host_background.faa")
+    bg = sorted(bg_lens)
+    viral_fl = sorted(r["protein_id"] for r in viral)
+    rng.shuffle(viral_fl)
+    vgrid = viral_fl[:48]
     hgrid = bg[:16]
     for h in hgrid:
-        plen.setdefault(h, 300)   # background lengths are read from the FASTA in phase 4
-    designed["R1"] = draw([(v, h) for v in vgrid for h in hgrid], 768)
+        plen[h] = bg_lens[h]
+    designed["R1"] = draw([(v, h) for v in vgrid for h in hgrid], arm_caps["R1"])
 
-    # R2: a random sample over the whole panel space.
+    # R2: unstratified random sample over the whole viral x panel space.
     used = set(designed["F1"]) | set(designed["F2"]) | set(designed["R1"])
-    designed["R2"] = draw([(v, h) for v in vlen for h in plen if (v, h) not in used], 200)
+    designed["R2"] = draw([(v, h) for v in vlen for h in plen
+                           if h in axes_of and (v, h) not in used], arm_caps["R2"])
 
-    # C: shuffled viral chain. Same partners, scrambled sequence, written in phase 4.
-    designed["C"] = draw([(v, h) for v in vlen for h in plen],
-                         dict((a, n) for a, _, n in ARMS)["C"])
+    # C: shuffled viral chain against a panel partner.
+    designed["C"] = draw([(v, h) for v in vlen for h in plen if h in axes_of],
+                         arm_caps["C"])
 
     # P: positive controls -- solved complexes from the PDB, re-folded at identical
-    # settings. These are the only arm that establishes what a TRUE interface scores
-    # in this pipeline; the negative arms alone can only say what noise looks like.
-    # Listed in data/positive_controls.tsv, where each entry must have been checked
-    # to actually contain both partners: deposit titles lie (PDB 3FPT is titled as an
-    # Evasin-1/CCL3 complex but the deposit holds only Evasin-1).
+    # settings.
     designed["P"] = []
     pc = REPO / "data" / "positive_controls.tsv"
     if pc.exists():
@@ -207,7 +253,7 @@ def main():
                 designed["P"].append((r["chain_a_id"], r["chain_b_id"]))
                 vlen.setdefault(r["chain_a_id"], la)
                 plen.setdefault(r["chain_b_id"], lb)
-        designed["P"] = designed["P"][:dict((a, n) for a, _, n in ARMS)["P"]]
+        designed["P"] = designed["P"][:arm_caps["P"]]
 
     # Cost, and trimming to fit.
     def arm_hours(pairs):
@@ -264,7 +310,7 @@ def main():
     if not model["measured"]:
         print("  NOT SIZED YET: the runtime prior has not been checked against a real pair. "
               "Fold one with --task-id 0 --ntasks <total> --batch 1 and rerun this.")
-    if not fold_family:
+    if not viral_axes:
         print("  no fold-family calls: the F1 arm is empty and this campaign cannot test "
               "whether fold matching helps. Run phase 2 first.")
     if not designed["P"]:

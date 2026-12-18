@@ -9,7 +9,7 @@
 #
 # So the host side is a declared panel of axes a malacoherpesvirus has to engage,
 # matched on NCBI product names and gene symbols. Every axis is listed here before
-# phase 0 runs, and the panel is frozen at the phase-2 commit. scripts/01_build_host_panel.py
+# phase 0 runs, and the panel is frozen at the phase-2 commit. scripts/00_fetch_and_triage.py
 # writes the matched table; nothing is added to it by hand afterwards.
 #
 # `why` is the reason the axis is in the screen at all, and is carried through to
@@ -107,13 +107,17 @@ axes:
       The axis poly(I:C) is a direct agonist of. If OsHV-1 engages it, the lab's own
       priming result -- real metabolic and thermal effects, neutral field survival --
       has a mechanistic explanation worth testing.
-    symbols: [DICER1, AGO1, AGO2, DDX58, IFIH1, PRKRA, EIF2AK2, DHX58]
+    symbols: [DICER1, AGO1, AGO2, DDX58, IFIH1, PRKRA, EIF2AK2, DHX58, TARBP2, ADAR]
     keywords:
       - "endoribonuclease Dicer"
       - "protein argonaute"
       - "probable ATP-dependent RNA helicase DHX58"
       - "interferon-induced helicase"
       - "double-stranded RNA-binding"
+      - "interferon-induced, double-stranded RNA-activated protein kinase"
+      - "RISC-loading complex subunit TARBP2"
+      - "double-stranded RNA-specific editase"
+      - "antiviral innate immune response receptor RIG-I"
 
   - id: ubiquitin
     max_members: 120
@@ -169,7 +173,9 @@ axes:
     symbols: [RSAD2, MX1, MX2, OAS1, ISG15, IFI44, SAMHD1, APOBEC3A]
     keywords:
       - "radical S-adenosyl methionine domain-containing protein 2"
+      - "nucleotide dehydratase RSAD2"
       - "interferon-induced GTP-binding"
+      - "interferon-induced protein 44"
       - "2'-5'-oligoadenylate synthase"
       - "ubiquitin-like protein ISG15"
       - "deoxynucleoside triphosphate triphosphohydrolase"

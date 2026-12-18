@@ -38,6 +38,7 @@ SNAPSHOT_FILES = [
     "phase2_foldseek/viral_fold_calls.tsv",
     "phase2_foldseek/merizo_domains.tsv",
     "phase3_sizing/campaign_sizing.tsv",
+    "phase3_sizing/chain_registry.tsv",
     "phase3_sizing/cost_model.json",
     "phase5_calls/calibration.tsv",
     "phase5_calls/arm_rates.tsv",
@@ -48,12 +49,13 @@ SNAPSHOT_FILES = [
 
 def read_env():
     env = {}
-    path = REPO / "config" / "tillicum.env"
-    if path.exists():
-        for line in path.read_text().splitlines():
-            m = re.match(r'\s*export\s+([A-Z0-9_]+)="?([^"#]*)"?', line)
-            if m:
-                env[m.group(1)] = m.group(2).strip()
+    for name in ("tillicum.env", "klone.env"):
+        path = REPO / "config" / name
+        if path.exists():
+            for line in path.read_text().splitlines():
+                m = re.match(r'\s*export\s+([A-Z0-9_]+)="?([^"#]*)"?', line)
+                if m:
+                    env[m.group(1)] = m.group(2).strip()
     return env
 
 

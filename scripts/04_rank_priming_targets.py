@@ -53,7 +53,8 @@ AXIS_READING = {
     "chaperone":          ("dependence", "yes", "thermal conditioning already moves this axis; links the two hardening programmes"),
 }
 
-PRIMABLE_WEIGHT = {"yes": 1.0, "plausible": 0.6, "no": 0.2, "counter-indicated": 0.5}
+PRIMABLE_WEIGHT = {"yes": 1.0, "plausible": 0.6, "no": 0.2, "counter-indicated": 0.0}
+SCREEN_ARMS = {"F1", "F2"}
 
 
 def tsv(path):
@@ -81,9 +82,14 @@ def main():
     cols = list(hits[0].keys())
     pae_col, pl_col = cols[3], cols[4]
 
+    # Only rank candidate screen hits (F1/F2), never control arms (R1/R2/C/P).
+    screen_hits = [h for h in hits if h.get("arm") in SCREEN_ARMS]
+    if not screen_hits:
+        sys.exit("no F1/F2 candidate hits in results/phase5_calls/hits.tsv")
+
     # Hits are grouped by viral chain so one promiscuous viral protein is one finding.
     by_chain = defaultdict(list)
-    for h in hits:
+    for h in screen_hits:
         by_chain[h["viral_protein_id"]].append(h)
 
     rows = []
@@ -91,13 +97,23 @@ def main():
         vrow = viral.get(v, {})
         for h in group:
             host = panel.get(h["host_protein_id"], {})
-            axes = (host.get("axes") or "").split(",")
-            axis = axes[0] if axes and axes[0] else "unassigned"
+            axes = [ax for ax in (host.get("axes") or "").split(",") if ax]
+            # For multi-axis genes, prefer downstream_block (antiviral_effector) if present,
+            # otherwise pick the highest-primability axis while preserving all_axes.
+            if not axes:
+                axis = "unassigned"
+            elif "antiviral_effector" in axes:
+                axis = "antiviral_effector"
+            else:
+                axis = max(axes, key=lambda ax: PRIMABLE_WEIGHT.get(
+                    AXIS_READING.get(ax, ("unknown", "no", ""))[1], 0.0))
             direction, primable, note = AXIS_READING.get(
                 axis, ("unknown", "no", "axis not in the declared panel"))
             stable = num(h.get("seed_stable_pct"))
+            pl_val = num(h.get(pl_col))
+            pl_norm = pl_val / 100.0 if pl_val > 1.0 else pl_val
             score = (num(h.get(pae_col)) * 2.0
-                     + num(h.get(pl_col)) / 100.0
+                     + pl_norm
                      + (stable / 100.0)
                      + PRIMABLE_WEIGHT.get(primable, 0.2)
                      - (0.3 if len(group) > 15 else 0.0))   # promiscuity penalty
@@ -109,6 +125,7 @@ def main():
                 "host_product": host.get("product", ""),
                 "host_symbol": host.get("symbol", ""),
                 "axis": axis,
+                "all_axes": ",".join(axes) if axes else "unassigned",
                 "direction": direction,
                 "primable": primable,
                 "best_ipsae": h.get(pae_col, ""),
@@ -119,7 +136,9 @@ def main():
                 "score": round(score, 3),
             })
 
-    rows.sort(key=lambda r: -r["score"])
+    # Rank actionable targets first, keeping counter-indicated downstream_block rows
+    # clearly separated below them (sorted by score within each group).
+    rows.sort(key=lambda r: (r["primable"] == "counter-indicated", -r["score"]))
     OUT.mkdir(parents=True, exist_ok=True)
     cols_out = list(rows[0].keys())
     with open(OUT / "priming_targets.tsv", "w") as fh:

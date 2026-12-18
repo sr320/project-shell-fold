@@ -31,38 +31,81 @@ mkdir -p logs "${GS_PROJECT}/results/phase1_fold/pdbs" "${TMPDIR}/p1"
 VIRAL_FAA="${GS_PROJECT}/results/phase0_triage/oshv1_proteins.faa"
 [[ -s "${VIRAL_FAA}" ]] || { echo "run scripts/00_fetch_and_triage.py first"; exit 1; }
 
-export HF_HOME="${GS_SCRUBBED}/hf_cache"; mkdir -p "${HF_HOME}"
+export HF_HOME="${HF_HOME:-${GS_PROJECT}/hf_cache}"
+export HF_HUB_OFFLINE=1
+export COLABFOLD_CACHE="${COLABFOLD_CACHE:-${GS_PROJECT}/colabfold_cache}"
+mkdir -p "${HF_HOME}" "${COLABFOLD_CACHE}"
 
 PLDDT_TSV="${GS_PROJECT}/results/phase1_fold/viral_plddt.tsv"
-N_WANT=$(grep -c '^>' "${VIRAL_FAA}")
+# Count only sequences <= ESMFOLD_MAX_LEN; longer ones go to low_plddt.faa for AF2 rescue.
+N_WANT=$(python3 -c '
+import sys
+max_len = int(sys.argv[2])
+n = cur = 0
+for line in open(sys.argv[1]):
+    if line.startswith(">"):
+        if cur and cur <= max_len: n += 1
+        cur = 0
+    else:
+        cur += len(line.strip())
+if cur and cur <= max_len: n += 1
+print(n)
+' "${VIRAL_FAA}" "${ESMFOLD_MAX_LEN}")
 N_HAVE=$(find "${GS_PROJECT}/results/phase1_fold/pdbs" -name '*.pdb' -size +0 2>/dev/null | wc -l)
 
 if [[ -s "${PLDDT_TSV}" && "${N_HAVE}" -ge "${N_WANT}" ]]; then
-  echo "[1A] skip: ${N_HAVE}/${N_WANT} structures already on disk"
+  echo "[1A] skip: ${N_HAVE}/${N_WANT} ESMFold structures already on disk"
 else
-echo "[1A] ESMFold over the unique viral proteome (${N_HAVE}/${N_WANT} done)"
-apptainer exec --nv \
-  --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
-  "${GS_PROJECT}/containers/esmfold.sif" \
-  python3 "${GS_PROJECT}/scripts/run_esmfold_batch.py" \
-    --fasta "${VIRAL_FAA}" \
-    --out-dir "${GS_PROJECT}/results/phase1_fold/pdbs" \
-    --summary-tsv "${GS_PROJECT}/results/phase1_fold/viral_plddt.tsv" \
-    --low-plddt-fasta "${GS_PROJECT}/results/phase1_fold/low_plddt.faa" \
-    --plddt-cutoff "${ESMFOLD_PLDDT_CUTOFF}" \
-    --max-len "${ESMFOLD_MAX_LEN}"
+  echo "[1A] ESMFold over the unique viral proteome (${N_HAVE}/${N_WANT} <= ${ESMFOLD_MAX_LEN} aa done)"
+  apptainer exec --nv \
+    --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
+    "${GS_PROJECT}/containers/esmfold.sif" \
+    python3 "${GS_PROJECT}/scripts/run_esmfold_batch.py" \
+      --fasta "${VIRAL_FAA}" \
+      --out-dir "${GS_PROJECT}/results/phase1_fold/pdbs" \
+      --summary-tsv "${GS_PROJECT}/results/phase1_fold/viral_plddt.tsv" \
+      --low-plddt-fasta "${GS_PROJECT}/results/phase1_fold/low_plddt.faa" \
+      --plddt-cutoff "${ESMFOLD_PLDDT_CUTOFF}" \
+      --max-len "${ESMFOLD_MAX_LEN}"
 fi
 
 LOW="${GS_PROJECT}/results/phase1_fold/low_plddt.faa"
-if [[ -s "${LOW}" && ! -d "${GS_PROJECT}/results/phase1_fold/af2" ]]; then
-  echo "[1B] AF2 rescue on $(grep -c '^>' "${LOW}") low-confidence models"
+AF2_DIR="${GS_PROJECT}/results/phase1_fold/af2"
+AF2_DONE="${AF2_DIR}/.done"
+if [[ -s "${LOW}" && ! -f "${AF2_DONE}" ]]; then
+  echo "[1B] AF2 rescue on $(grep -c '^>' "${LOW}") low-confidence / >${ESMFOLD_MAX_LEN} aa models"
+  mkdir -p "${AF2_DIR}"
+  # ckpt compute nodes have no outbound network. Use pre-computed MSAs if present in
+  # results/phase1_fold/af2_msas/, otherwise fall back to single_sequence mode.
+  AF2_INPUT="${LOW}"
+  MSA_FLAG="--msa-mode single_sequence"
+  if [[ -d "${GS_PROJECT}/results/phase1_fold/af2_msas" ]] && compgen -G "${GS_PROJECT}/results/phase1_fold/af2_msas/*.a3m" > /dev/null; then
+    AF2_INPUT="${GS_PROJECT}/results/phase1_fold/af2_msas"
+    MSA_FLAG=""
+  fi
   apptainer exec --nv \
     --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
     "${GS_PROJECT}/containers/colabfold.sif" \
-    colabfold_batch --num-models 3 --num-recycle 3 \
-      "${LOW}" "${GS_PROJECT}/results/phase1_fold/af2"
-elif [[ -d "${GS_PROJECT}/results/phase1_fold/af2" ]]; then
-  echo "[1B] skip: AF2 rescue output already present"
+    colabfold_batch --data "${COLABFOLD_CACHE}" --num-models 3 --num-recycle 3 \
+      ${MSA_FLAG} "${AF2_INPUT}" "${AF2_DIR}"
+
+  # Promote rank_001 AF2 rescued PDBs into pdbs/ so Phase 2 Foldseek/Merizo uses them.
+  mkdir -p "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low"
+  for r1 in "${AF2_DIR}"/*_unrelaxed_rank_001_*.pdb; do
+    [[ -s "${r1}" ]] || continue
+    base="$(basename "${r1}")"
+    pid="${base%%_unrelaxed_rank_001_*}"
+    if [[ -s "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb" ]]; then
+      mv -f "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb" \
+            "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low/${pid}.pdb"
+    fi
+    cp -f "${r1}" "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb.part"
+    mv -f "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb.part" \
+          "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb"
+  done
+  touch "${AF2_DONE}"
+elif [[ -f "${AF2_DONE}" ]]; then
+  echo "[1B] skip: AF2 rescue already completed and promoted into pdbs/"
 else
   echo "[1B] nothing under the pLDDT ${ESMFOLD_PLDDT_CUTOFF} cutoff"
 fi

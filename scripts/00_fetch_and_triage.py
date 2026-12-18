@@ -37,6 +37,8 @@ UA = {"User-Agent": "shell-fold-triage"}
 
 OSHV1 = os.environ.get("OSHV1_ACCESSION", "NC_005881.2")
 GIGAS = os.environ.get("GIGAS_ACCESSION", "GCF_963853765.1")
+HOST_MAX_LEN = int(os.environ.get("HOST_MAX_LEN", 900))
+NONSTANDARD_AA = re.compile(r"[^ACDEFGHIKLMNPQRSTVWY]")
 
 
 def fetch(url, dest: Path, binary=False):
@@ -195,21 +197,29 @@ def gigas_proteome():
         prots.append((header, "".join(chunks)))
 
     best = {}
-    unmapped = 0
+    unmapped, skipped_lq, skipped_nonstd = 0, 0, 0
     for head, seq in prots:
         acc = head.split()[0]
         product = re.sub(r"\s*\[.*?\]\s*$", "", head.split(" ", 1)[1] if " " in head else "")
         product = re.sub(r"\s+isoform\s+X?\d+$", "", product).strip()
+        if product.upper().startswith("LOW QUALITY PROTEIN:"):
+            skipped_lq += 1
+            continue
+        seq_up = seq.upper()
+        if NONSTANDARD_AA.search(seq_up):
+            skipped_nonstd += 1
+            continue
         m = meta.get(acc)
         if not m or not m["gene_id"]:
             unmapped += 1
             continue
         gid = m["gene_id"]
-        if gid not in best or len(seq) > len(best[gid]["seq"]):
+        if gid not in best or len(seq_up) > len(best[gid]["seq"]):
             best[gid] = {"protein_id": acc, "gene_id": gid, "symbol": m["symbol"],
-                         "chrom": m["chrom"], "product": product, "seq": seq}
+                         "chrom": m["chrom"], "product": product, "seq": seq_up}
     print(f"  {len(prots):,} RefSeq proteins -> {len(best):,} genes"
-          + (f" ({unmapped} unmapped)" if unmapped else ""))
+          + (f" ({unmapped} unmapped, {skipped_lq} low-quality, {skipped_nonstd} non-standard AA)"
+             if (unmapped or skipped_lq or skipped_nonstd) else ""))
     return best
 
 
@@ -219,8 +229,9 @@ def build_host(viral_rows):
 
     # Match each axis on product keywords and on gene symbols appearing as words.
     # Length gate: a panel member has to be a co-folding construct. Anything over
-    # 700 aa is held back for Merizo domain splitting in phase 2 and re-enters the
-    # panel there as domains, so it is counted but not folded whole.
+    # HOST_MAX_LEN (default 900 aa, since 900 + median viral 310 <= 1400) is held
+    # back for Merizo domain splitting in phase 2 and re-enters as domains; pair-level
+    # token caps (COFOLD_MAX_TOKENS) are enforced in 02_pair_design.py.
     matched, oversize = {}, {}
     for axis in panel_cfg["axes"]:
         pats = [re.compile(re.escape(k), re.I) for k in axis.get("keywords", [])]
@@ -236,7 +247,7 @@ def build_host(viral_rows):
                 hit = bool(words & syms)
             if not hit:
                 continue
-            target = matched if len(seq) <= 700 else oversize
+            target = matched if len(seq) <= HOST_MAX_LEN else oversize
             e = target.setdefault(gid, {
                 "protein_id": rec["protein_id"], "gene_id": gid, "symbol": rec["symbol"],
                 "product": product, "length_aa": len(seq), "axes": [], "seq": seq,
@@ -244,12 +255,16 @@ def build_host(viral_rows):
             if axis["id"] not in e["axes"]:
                 e["axes"].append(axis["id"])
 
-    # Cap each axis. Without a cap the ubiquitin axis alone matches 855 genes and
-    # takes 60% of the panel, which would make the pathway-matched arm mostly a test
-    # of one axis. Within an axis, a protein whose RefSeq symbol is one of the axis's
-    # named symbols is kept first, then the rest in a seeded shuffle so the draw does
-    # not track length or accession order. Everything matched stays in the table with
-    # in_screen=0; only the cap decides what gets folded.
+    # Remember every gene that matched any axis BEFORE capping, so capped-out panel
+    # genes are never leaked into the random background arm R1.
+    all_axis_gids = set(matched) | set(oversize)
+    all_matched_axes = {gid: list(r["axes"]) for gid, r in matched.items()}
+
+    # Cap each axis. Without a cap the ubiquitin axis alone matches hundreds of genes
+    # and takes over the panel. Because >99% of M. gigas RefSeq symbols are LOC...,
+    # prioritize genes matching a named symbol in EITHER symbol or product text, then
+    # shuffle the rest deterministically. Capped-out genes stay in host_panel_table.tsv
+    # with in_screen=0 so the full match set remains auditable.
     rng_cap = __import__("random").Random(panel_cfg["background"]["seed"])
     for axis in panel_cfg["axes"]:
         aid, cap = axis["id"], axis.get("max_members")
@@ -259,27 +274,38 @@ def build_host(viral_rows):
         members = [r for r in matched.values() if aid in r["axes"]]
         if len(members) <= cap:
             continue
-        named = [r for r in members if (r["symbol"] or "").upper() in syms]
+
+        def has_named_sym(rec):
+            words = set(re.findall(r"[A-Za-z][A-Za-z0-9]+", rec["product"].upper()))
+            words.add((rec["symbol"] or "").upper())
+            return bool(words & syms)
+
+        named = [r for r in members if has_named_sym(r)]
         rest = [r for r in members if r not in named]
+        rng_cap.shuffle(named)
         rng_cap.shuffle(rest)
         keep = {id(r) for r in (named + rest)[:cap]}
         for r in members:
             if id(r) not in keep:
                 r["axes"] = [a for a in r["axes"] if a != aid]
 
-    for r in list(matched.values()):
-        if not r["axes"]:
-            del matched[r["gene_id"]]
+    capped_out = []
+    for gid in list(matched):
+        if not matched[gid]["axes"]:
+            rec = matched.pop(gid)
+            rec["axes"] = all_matched_axes[gid]
+            capped_out.append(rec)
 
     panel = sorted(matched.values(), key=lambda r: (r["axes"][0], -r["length_aa"]))
+    capped_out.sort(key=lambda r: (r["axes"][0], -r["length_aa"]))
     held = sorted(oversize.values(), key=lambda r: -r["length_aa"])
 
-    # Random background: genes in no axis, drawn once as a fixed grid so alignment
-    # cost is paid per chain and intervals can be clustered on chains.
+    # Random background: genes in NO axis (excluding capped-out panel genes as well),
+    # drawn once as a fixed grid so alignment cost is paid per chain.
     import random
     rng = random.Random(panel_cfg["background"]["seed"])
     pool = [r for gid, r in best.items()
-            if gid not in matched and gid not in oversize and 40 <= len(r["seq"]) <= 700]
+            if gid not in all_axis_gids and 40 <= len(r["seq"]) <= HOST_MAX_LEN]
     bg = rng.sample(pool, min(panel_cfg["background"]["host_chains"], len(pool)))
 
     def write_faa(path, records):
@@ -294,10 +320,14 @@ def build_host(viral_rows):
     write_faa(OUT / "host_panel_oversize.faa", held)
 
     with open(OUT / "host_panel_table.tsv", "w") as fh:
-        fh.write("protein_id\tgene_id\tsymbol\tproduct\tlength_aa\taxes\theld_for_domains\n")
-        for r, held_flag in [(x, 0) for x in panel] + [(x, 1) for x in held]:
+        fh.write("protein_id\tgene_id\tsymbol\tproduct\tlength_aa\taxes\theld_for_domains\tin_screen\n")
+        for r, held_flag, in_scr in (
+            [(x, 0, 1) for x in panel]
+            + [(x, 0, 0) for x in capped_out]
+            + [(x, 1, 0) for x in held]
+        ):
             fh.write(f"{r['protein_id']}\t{r['gene_id']}\t{r['symbol']}\t{r['product']}\t"
-                     f"{r['length_aa']}\t{','.join(r['axes'])}\t{held_flag}\n")
+                     f"{r['length_aa']}\t{','.join(r['axes'])}\t{held_flag}\t{in_scr}\n")
 
     per_axis, per_axis_held = Counter(), Counter()
     for r in panel:

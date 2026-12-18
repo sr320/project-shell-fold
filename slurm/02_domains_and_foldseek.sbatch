@@ -38,17 +38,51 @@ PDBS="${GS_PROJECT}/results/phase1_fold/pdbs"
 DOM="${GS_PROJECT}/results/phase2_foldseek/domains"
 mkdir -p "${DOM}"
 
-if [[ -s "${OUT}/merizo_domains.tsv" ]]; then
-  echo "[2A] skip: Merizo output already present"
+if [[ -s "${OUT}/merizo_domains.tsv" && -s "${OUT}/domains.faa" ]]; then
+  echo "[2A] skip: Merizo output and domains.faa already present"
 else
-echo "[2A] Merizo domain segmentation"
-apptainer exec --nv \
-  --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
-  "${GS_PROJECT}/containers/merizo.sif" \
-  python3 /opt/Merizo/predict.py -d cuda -i "${PDBS}"/*.pdb \
-    --save_domains --save_pdf_dir "${DOM}" \
-    > "${OUT}/merizo_domains.tsv.part"
+  echo "[2A] Merizo domain segmentation"
+  # Run inside ${DOM} so --save_domains writes domain PDBs cleanly into ${DOM}.
+  (
+    cd "${DOM}"
+    apptainer exec --nv \
+      --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
+      "${GS_PROJECT}/containers/merizo.sif" \
+      python3 /opt/Merizo/predict.py -d cuda -i "${PDBS}"/*.pdb \
+        --save_domains \
+        > "${OUT}/merizo_domains.tsv.part"
+  )
   mv -f "${OUT}/merizo_domains.tsv.part" "${OUT}/merizo_domains.tsv"
+
+  # Extract sequences of Merizo domain PDBs (>= 50 aa) into domains.faa so Phase 3/4 can
+  # co-fold domains of oversize viral proteins.
+  python3 - "${DOM}" "${OUT}/domains.faa.part" <<'PY'
+import sys
+from pathlib import Path
+AA3 = {"ALA":"A","ARG":"R","ASN":"N","ASP":"D","CYS":"C","GLN":"Q","GLU":"E",
+       "GLY":"G","HIS":"H","ILE":"I","LEU":"L","LYS":"K","MET":"M","PHE":"F",
+       "PRO":"P","SER":"S","THR":"T","TRP":"W","TYR":"Y","VAL":"V"}
+dom_dir, out_p = Path(sys.argv[1]), Path(sys.argv[2])
+n = 0
+with open(out_p, "w") as fh:
+    for pdb in sorted(dom_dir.glob("*.pdb")):
+        seen, seq = set(), []
+        for line in pdb.read_text().splitlines():
+            if line.startswith("ATOM") and line[12:16].strip() == "CA":
+                key = (line[21], line[22:27])
+                if key in seen:
+                    continue
+                seen.add(key)
+                seq.append(AA3.get(line[17:20].strip(), "X"))
+        s = "".join(seq)
+        if len(s) >= 50 and "X" not in s:
+            fh.write(f">{pdb.stem}\n")
+            for i in range(0, len(s), 60):
+                fh.write(s[i:i+60] + "\n")
+            n += 1
+print(f"[2A] extracted {n} domain sequences into domains.faa")
+PY
+  mv -f "${OUT}/domains.faa.part" "${OUT}/domains.faa"
 fi
 
 echo "[2B] GPU Foldseek, full-length and domains, against four databases"

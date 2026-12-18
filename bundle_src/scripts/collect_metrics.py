@@ -48,11 +48,33 @@ from pathlib import Path
 
 CONTACT_A = 8.0
 INTERFACE_A = 10.0
+IPSAE_PAE_CUTOFF = 10.0
 
-COLS = ["uid", "arm", "seed", "chain_a", "chain_b", "status",
+COLS = ["uid", "arm", "seed", "viral_protein_id", "host_protein_id", "status",
         "iptm", "ptm", "iptm_groups", "pdockq2", "ipsae",
         "interface_plddt", "mean_plddt", "pdockq", "buried_sasa",
         "n_interface_contacts", "msa_depth_a", "msa_depth_b", "oom_fallback"]
+
+
+def norm_plddt(val):
+    """Normalize pLDDT to [0, 100] regardless of whether the source wrote [0, 1] or [0, 100]."""
+    return val * 100.0 if val <= 1.0 else val
+
+
+def fasta_lengths(path):
+    out, acc, n = {}, None, 0
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        if line.startswith(">"):
+            if acc:
+                out[acc] = n
+            acc, n = line[1:].split()[0], 0
+        else:
+            n += len(line.strip())
+    if acc:
+        out[acc] = n
+    return out
 
 
 def residues(cif_path):
@@ -157,8 +179,8 @@ def cross_group_iptm(conf):
     return sum(vals) / len(vals) if vals else conf.get("iptm")
 
 
-def pae_scores(pae_path, ifA, ifB, n_res_a):
-    """pDockQ2 (Zhu 2023) and an ipSAE-style score (Dunbrack 2025), both PAE-weighted."""
+def pae_scores(pae_path, ifA, ifB, n_res_a, if_plddt):
+    """Compute pDockQ2 (Zhu 2023) and ipSAE (Dunbrack 2025) from the full PAE matrix."""
     try:
         import numpy as np
     except ImportError:
@@ -168,21 +190,41 @@ def pae_scores(pae_path, ifA, ifB, n_res_a):
         M = z[z.files[0]]
     except Exception:
         return None, None
-    ia = [r["id"] - 1 for r in ifA]
-    ib = [r["id"] - 1 + n_res_a for r in ifB]
-    ia = [i for i in ia if 0 <= i < M.shape[0]]
-    ib = [i for i in ib if 0 <= i < M.shape[1]]
-    if not ia or not ib:
+    if M.ndim != 2 or n_res_a <= 0 or n_res_a >= M.shape[0]:
         return None, None
-    sub = M[np.ix_(ia, ib)]
-    # Both use the same transform; d0 scales with interface size.
-    n = len(ia) + len(ib)
-    d0 = max(1.0, 1.24 * (n - 15) ** (1 / 3) - 1.8) if n > 15 else 1.0
-    pt = 1.0 / (1.0 + (sub / d0) ** 2)
-    ipsae = float(pt.mean())
-    # pDockQ2: mean PAE-transformed contact quality x interface size, squashed.
-    x = ipsae * math.log(max(n, 2))
-    pdq2 = 0.724 / (1 + math.exp(-0.052 * (x * 20 - 152.611))) + 0.018
+
+    # --- ipSAE (Dunbrack 2025) ---
+    # Directional max over aligned residues with PAE_ij < IPSAE_PAE_CUTOFF (10 A),
+    # with d0 parameterized by each residue's count of low-PAE partner residues.
+    def _dir_ipsae(sub):
+        best = 0.0
+        for row in sub:
+            valid = row[row < IPSAE_PAE_CUTOFF]
+            n0 = len(valid)
+            if n0 == 0:
+                continue
+            d0 = max(1.0, 1.24 * (n0 - 15) ** (1.0 / 3.0) - 1.8) if n0 > 15 else 1.0
+            sc = float(np.mean(1.0 / (1.0 + (valid / d0) ** 2)))
+            if sc > best:
+                best = sc
+        return best
+
+    ipsae = max(_dir_ipsae(M[:n_res_a, n_res_a:]), _dir_ipsae(M[n_res_a:, :n_res_a]))
+
+    # --- pDockQ2 (Zhu et al. 2023) ---
+    # Sigmoid on x = mean_if_plddt * mean(1 / (1 + (PAE_ij / 10)^2)) over interface residues.
+    ia = [r["id"] - 1 for r in ifA if 0 <= r["id"] - 1 < n_res_a]
+    ib = [r["id"] - 1 + n_res_a for r in ifB if n_res_a <= r["id"] - 1 + n_res_a < M.shape[1]]
+    if not ia or not ib:
+        return 0.0, ipsae
+    pae_ab = M[np.ix_(ia, ib)]
+    pae_ba = M[np.ix_(ib, ia)]
+    pae_mean_scaled = 0.5 * (
+        float(np.mean(1.0 / (1.0 + (pae_ab / 10.0) ** 2)))
+        + float(np.mean(1.0 / (1.0 + (pae_ba / 10.0) ** 2)))
+    )
+    x = norm_plddt(if_plddt) * pae_mean_scaled
+    pdq2 = 1.31 / (1.0 + math.exp(-0.084 * (x - 84.733))) + 0.005
     return pdq2, ipsae
 
 
@@ -203,6 +245,7 @@ def main():
 
     runs = {r["uid"]: r for r in csv.DictReader(
         open(bundle / "manifest" / "run_list.tsv"), delimiter="\t")}
+    seq_lens = fasta_lengths(bundle / "fasta" / "chains.faa")
 
     seen = set()
     if out.exists():
@@ -221,9 +264,11 @@ def main():
             if uid in seen:
                 continue
             r = runs.get(uid, {})
+            chain_a = r.get("chain_a", "")
+            chain_b = r.get("chain_b", "")
             row = {c: "" for c in COLS}
             row.update(uid=uid, arm=r.get("arm", ""), seed=r.get("seed", ""),
-                       chain_a=r.get("chain_a", ""), chain_b=r.get("chain_b", ""),
+                       viral_protein_id=chain_a, host_protein_id=chain_b,
                        status="ok", oom_fallback=int(
                            (bundle / "results" / "flags" / f"{uid}.txt").exists()))
 
@@ -234,10 +279,11 @@ def main():
                     conf = json.loads(conf_f.read_text())
                 except ValueError:
                     conf = {}
-            for src, dst in (("iptm", "iptm"), ("ptm", "ptm"),
-                             ("complex_plddt", "mean_plddt")):
+            for src, dst in (("iptm", "iptm"), ("ptm", "ptm")):
                 if isinstance(conf.get(src), (int, float)):
                     row[dst] = f"{float(conf[src]):.5g}"
+            if isinstance(conf.get("complex_plddt"), (int, float)):
+                row["mean_plddt"] = f"{norm_plddt(float(conf['complex_plddt'])):.5g}"
             cg = cross_group_iptm(conf)
             if isinstance(cg, (int, float)):
                 row["iptm_groups"] = f"{float(cg):.5g}"
@@ -248,18 +294,19 @@ def main():
             if not ifA or not ifB:
                 row["status"] = "no_interface"
             else:
-                vals = [x["plddt"] for x in ifA + ifB]
+                vals = [norm_plddt(x["plddt"]) for x in ifA + ifB]
                 ifp = sum(vals) / len(vals)
                 row["interface_plddt"] = f"{ifp:.5g}"
                 row["pdockq"] = f"{pdockq(ifp, contacts):.5g}"
-                n_a = len(chains[sorted(chains)[0]])
+                chain_a_res = chains[sorted(chains)[0]]
+                n_a = seq_lens.get(chain_a) or max(x["id"] for x in chain_a_res)
                 pdq2, ipsae = pae_scores(
-                    bundle / "results" / "pae" / f"{uid}.npz", ifA, ifB, n_a)
+                    bundle / "results" / "pae" / f"{uid}.npz", ifA, ifB, n_a, ifp)
                 if pdq2 is not None:
                     row["pdockq2"] = f"{pdq2:.5g}"
                     row["ipsae"] = f"{ipsae:.5g}"
-            row["msa_depth_a"] = msa_depth(bundle, row["chain_a"])
-            row["msa_depth_b"] = msa_depth(bundle, row["chain_b"])
+            row["msa_depth_a"] = msa_depth(bundle, chain_a)
+            row["msa_depth_b"] = msa_depth(bundle, chain_b)
 
             os.write(fd, ("\t".join(str(row[c]) for c in COLS) + "\n").encode())
             n += 1

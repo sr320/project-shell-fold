@@ -15,8 +15,11 @@ import argparse
 import csv
 import hashlib
 import random
+import re
 import sys
 from pathlib import Path
+
+NONSTANDARD_AA = re.compile(r"[^ACDEFGHIKLMNPQRSTVWY]")
 
 
 def read_fasta(path):
@@ -54,13 +57,19 @@ def main():
     runs = list(csv.DictReader(open(bundle / "manifest" / "run_list.tsv"), delimiter="\t"))
     yaml_dir.mkdir(parents=True, exist_ok=True)
 
-    written, missing = 0, set()
+    written, missing, missing_msa, bad_aa = 0, set(), set(), set()
     for r in runs:
         uid, A, B = r["uid"], r["chain_a"], r["chain_b"]
         if A not in seqs or B not in seqs:
             missing.add(A if A not in seqs else B)
             continue
-        sa, sb = seqs[A], seqs[B]
+        sa, sb = seqs[A].upper(), seqs[B].upper()
+        if NONSTANDARD_AA.search(sa):
+            bad_aa.add(A)
+            continue
+        if NONSTANDARD_AA.search(sb):
+            bad_aa.add(B)
+            continue
 
         # The shuffled-control arm scrambles chain A with a seed derived from the run
         # itself, so the control is reproducible and two runs never share a scramble.
@@ -78,10 +87,14 @@ def main():
             # A shuffled chain must NOT reuse its unshuffled alignment: the MSA would
             # reintroduce exactly the evolutionary signal the shuffle removes, and the
             # control would stop being a control.
+            is_shuf_a = (label == "A" and r.get("shuffled") == "1")
             a3m = msa_dir / f"{cid}.a3m"
-            if a3m.exists() and not (label == "A" and r.get("shuffled") == "1"):
+            if is_shuf_a:
+                lines.append("      msa: empty")
+            elif a3m.exists() and a3m.stat().st_size > 0:
                 lines.append(f"      msa: {a3m.resolve()}")
             else:
+                missing_msa.add(cid)
                 lines.append("      msa: empty")
         (yaml_dir / f"{uid}.yaml").write_text("\n".join(lines) + "\n")
         written += 1
@@ -90,6 +103,13 @@ def main():
     if missing:
         print(f"WARNING: {len(missing)} chains absent from fasta/chains.faa, "
               f"e.g. {sorted(missing)[:3]}")
+    if bad_aa:
+        sys.exit(f"{len(bad_aa)} chains contain non-standard amino acids (e.g. {sorted(bad_aa)[:3]}); "
+                 "clean fasta/chains.faa before submitting.")
+    if missing_msa and not a.allow_missing_msa:
+        sys.exit(f"{len(missing_msa)} chains are missing non-empty .a3m files in msa/ "
+                 f"(e.g. {sorted(missing_msa)[:3]}). Finish make_msas.py before submitting, "
+                 "or pass --allow-missing-msa for a deliberate single-sequence test.")
     if written < len(runs):
         sys.exit(f"{len(runs) - written} runs could not be written; fix the bundle "
                  "before submitting, or the array will report success on a short campaign.")

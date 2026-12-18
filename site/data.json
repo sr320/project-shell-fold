@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-18T13:45:11+00:00",
- "commit": "7e8de6b",
+ "generated_at": "2026-12-18T14:22:45+00:00",
+ "commit": "2af0ef4",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -17,10 +17,10 @@
   "boltz_version": "2.2.1",
   "preemptible": true,
   "array_tasks": 32,
-  "gpu_hours_planned": 145.5,
-  "wall_hours_estimate": 4.5,
-  "unique_chains": 727,
-  "msa_hours_estimate": 18,
+  "gpu_hours_planned": 178.8,
+  "wall_hours_estimate": 5.6,
+  "unique_chains": 774,
+  "msa_hours_estimate": 19,
   "cofold_max_tokens": 1400,
   "plddt_cutoff": 75.0,
   "fallback_cluster": "UW Hyak Tillicum (gpu-h200, 100 free GPU-hours)"
@@ -94,13 +94,13 @@
    "oshv1_median_len_aa": 310,
    "oshv1_needs_domain_split": 20,
    "gigas_accession": "GCF_963853765.1",
-   "gigas_genes": 26073,
-   "host_panel_proteins": 598,
-   "host_panel_held_for_domains": 346,
+   "gigas_genes": 25934,
+   "host_panel_proteins": 692,
+   "host_panel_held_for_domains": 175,
    "host_background_chains": 48,
    "host_axes": 12,
-   "naive_all_vs_all_pairs": 3024468,
-   "panel_pairs_before_fold_matching": 69368
+   "naive_all_vs_all_pairs": 3008344,
+   "panel_pairs_before_fold_matching": 80272
   },
   "viral_length_hist": [
    {
@@ -165,79 +165,79 @@
    {
     "id": "tlr_signaling",
     "label": "TLR / MyD88 signalling",
-    "n": 38,
-    "held": 74,
+    "n": 80,
+    "held": 6,
     "why": "The oyster TLR repertoire is expanded and is what poly(I:C) and other priming agents actually engage. A viral protein binding here would explain why a primed animal still gets sick.",
-    "example": "toll-like receptor 4 precursor"
+    "example": "toll-like receptor 13"
    },
    {
     "id": "irf_nfkb",
     "label": "IRF and NF-kB transcription control",
-    "n": 12,
-    "held": 8,
+    "n": 19,
+    "held": 1,
     "why": "Where nearly every DNA virus intervenes, and the convergence point of the priming response. Blocking it is how a virus wins against an already-primed host.",
-    "example": "NF-kappa-B inhibitor zeta"
+    "example": "serine/threonine-protein kinase TBK1"
    },
    {
     "id": "traf_tnf",
     "label": "TRAF adaptors and TNF-family signalling",
-    "n": 59,
-    "held": 2,
+    "n": 60,
+    "held": 0,
     "why": "The adaptor layer between receptor and transcription factor, and heavily duplicated in C. gigas. A cheap place for a virus to insert a decoy.",
-    "example": "TNF receptor-associated factor 6"
+    "example": "TRAF3-interacting protein 1"
    },
    {
     "id": "apoptosis",
     "label": "Apoptosis and IAP control",
-    "n": 94,
-    "held": 8,
+    "n": 99,
+    "held": 3,
     "why": "C. gigas has one of the largest IAP repertoires known, and apoptosis is the main cell-autonomous defence against OsHV-1. Herpesviruses routinely carry apoptosis modulators with no sequence similarity to anything.",
-    "example": "baculoviral IAP repeat-containing protein 7-like"
+    "example": "baculoviral IAP repeat-containing protein 2"
    },
    {
     "id": "autophagy",
     "label": "Autophagy",
-    "n": 18,
-    "held": 7,
+    "n": 21,
+    "held": 4,
     "why": "An antiviral route in bivalves and a common herpesvirus target; also primable with well-characterised small molecules.",
-    "example": "ubiquitin-like modifier-activating enzyme ATG7"
+    "example": "autophagy-related protein 9A"
    },
    {
     "id": "rna_sensing",
     "label": "dsRNA sensing and RNAi",
-    "n": 0,
-    "held": 12,
+    "n": 7,
+    "held": 10,
     "why": "The axis poly(I:C) is a direct agonist of. If OsHV-1 engages it, the lab's own priming result -- real metabolic and thermal effects, neutral field survival -- has a mechanistic explanation worth testing.",
-    "example": ""
+    "example": "interferon-induced helicase C domain-containing protein 1"
    },
    {
     "id": "ubiquitin",
     "label": "Ubiquitin / proteasome",
     "n": 120,
-    "held": 112,
+    "held": 61,
     "why": "Herpesvirus RING and deubiquitinase modules degrade host restriction factors. These are fold-recognisable even when sequence identity is nil, which is the whole premise of phase 1.",
-    "example": "E3 ubiquitin-protein ligase TRIM36-like"
+    "example": "E3 ubiquitin-protein ligase MIB2"
    },
    {
     "id": "recognition",
     "label": "Lectins and humoral recognition",
     "n": 110,
-    "held": 2,
+    "held": 1,
     "why": "The oyster's pattern-recognition front line, and massively expanded. Viral decoys here would blunt recognition before any signalling starts.",
-    "example": "fibrinogen C domain-containing protein 1-B"
+    "example": "E-selectin"
    },
    {
     "id": "entry_adhesion",
     "label": "Entry, adhesion and membrane traffic",
     "n": 90,
-    "held": 115,
+    "held": 88,
     "why": "Receptor engagement is the step a hatchery could in principle block outright, and the one with the least evidence in this system.",
-    "example": "protocadherin Fat 1"
+    "example": "protocadherin Fat 3"
    },
    {
     "id": "antiviral_effector",
     "label": "Antiviral effectors",
-    "n": 12,
+    "n": 40,
     "held": 0,
     "why": "The downstream business end: if the virus neutralises an effector directly, priming upstream of it will not help, which is a negative result worth having.",
     "example": "deoxynucleoside triphosphate triphosphohydrolase SAMHD1"
@@ -245,10 +245,10 @@
    {
     "id": "chaperone",
     "label": "Heat-shock and chaperone machinery",
-    "n": 41,
-    "held": 6,
+    "n": 46,
+    "held": 1,
     "why": "The axis the lab's temperature-hardening work already moves. A viral protein that depends on, or sequesters, an oyster chaperone links the two hardening programmes to one mechanism.",
-    "example": "heat shock protein 68-like"
+    "example": "dnaJ homolog dnj-5"
    }
   ],
   "longest_viral": [
@@ -451,44 +451,44 @@
     "label": "Axis-matched",
     "definition": "viral x host panel, axis-matched but not fold-matched",
     "pairs": 1200,
-    "gpu_hours": 76.25,
-    "mean_tokens": 719.0
+    "gpu_hours": 84.74,
+    "mean_tokens": 781.0
    },
    {
     "arm": "R1",
     "label": "Random grid",
     "definition": "grid: 48 viral chains x 16 background host genes",
-    "pairs": 688,
-    "gpu_hours": 37.67,
-    "mean_tokens": 640.0
+    "pairs": 702,
+    "gpu_hours": 51.59,
+    "mean_tokens": 811.0
    },
    {
     "arm": "R2",
     "label": "Random panel sample",
     "definition": "random sample of all viral x panel pairs",
-    "pairs": 200,
-    "gpu_hours": 12.25,
-    "mean_tokens": 707.0
+    "pairs": 300,
+    "gpu_hours": 20.77,
+    "mean_tokens": 767.0
    },
    {
     "arm": "C",
     "label": "Shuffled control",
     "definition": "shuffled viral chain against a panel partner",
     "pairs": 300,
-    "gpu_hours": 18.52,
-    "mean_tokens": 709.0
+    "gpu_hours": 21.0,
+    "mean_tokens": 774.0
    },
    {
     "arm": "P",
     "label": "Positive control",
     "definition": "solved PDB complexes re-folded, as positive controls",
-    "pairs": 18,
-    "gpu_hours": 0.79,
-    "mean_tokens": 538.0
+    "pairs": 16,
+    "gpu_hours": 0.65,
+    "mean_tokens": 480.0
    }
   ],
-  "total_pairs": 2406,
-  "total_gpu_hours": 145.5,
+  "total_pairs": 2518,
+  "total_gpu_hours": 178.8,
   "measured": false
  },
  "campaign": null,
@@ -511,10 +511,10 @@
  "totals": {
   "viral_proteins": 116,
   "viral_unannotated": 116,
-  "host_genes": 26073,
-  "panel": 598,
-  "panel_held": 346,
-  "all_vs_all": 3024468,
+  "host_genes": 25934,
+  "panel": 692,
+  "panel_held": 175,
+  "all_vs_all": 3008344,
   "structures_done": 0,
   "phases_done": 1,
   "phases": 8,

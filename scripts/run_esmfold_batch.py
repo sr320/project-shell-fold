@@ -8,6 +8,7 @@ low-confidence structures (mean pLDDT < cutoff) for Phase 2 ColabFold rescue.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import time
 
@@ -67,22 +68,29 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     Path(args.summary_tsv).parent.mkdir(parents=True, exist_ok=True)
 
-    records = parse_fasta(Path(args.fasta))
-    records = [(rid, seq) for rid, seq in records if len(seq) <= args.max_len]
+    all_records = parse_fasta(Path(args.fasta))
+    too_long = [(rid, seq) for rid, seq in all_records if len(seq) > args.max_len]
+    records = [(rid, seq) for rid, seq in all_records if len(seq) <= args.max_len]
     records.sort(key=lambda x: len(x[1]))
 
-    print(f"[esmfold] Loaded {len(records)} sequences (<= {args.max_len} aa)")
+    print(
+        f"[esmfold] Loaded {len(records)} sequences (<= {args.max_len} aa); "
+        f"{len(too_long)} sequences > {args.max_len} aa forwarded to rescue FASTA"
+    )
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.backends.cuda.matmul.allow_tf32 = True
 
-    tokenizer = AutoTokenizer.from_pretrained("facebook/esmfold_v1")
-    model = EsmForProteinFolding.from_pretrained("facebook/esmfold_v1", low_cpu_mem_usage=True)
+    local_only = bool(int(os.environ.get("HF_HUB_OFFLINE", "0")))
+    tokenizer = AutoTokenizer.from_pretrained("facebook/esmfold_v1", local_files_only=local_only)
+    model = EsmForProteinFolding.from_pretrained(
+        "facebook/esmfold_v1", low_cpu_mem_usage=True, local_files_only=local_only
+    )
     model = model.to(device).eval()
     model.esm = model.esm.half()
     model.trunk.set_chunk_size(args.chunk_size)
 
     rows = []
-    low_plddt = []
+    low_plddt = list(too_long)
     t0 = time.time()
 
     with torch.no_grad():
@@ -95,7 +103,9 @@ def main() -> None:
                 tokenized = {k: v.to(device) for k, v in tokenized.items()}
                 output = model(**tokenized)
                 pdb_str = model.output_to_pdb(output)[0]
-                pdb_path.write_text(pdb_str)
+                tmp_path = out_dir / f"{rid}.pdb.part"
+                tmp_path.write_text(pdb_str)
+                os.replace(tmp_path, pdb_path)
 
             mean_plddt = extract_mean_plddt(pdb_str)
             rows.append((rid, len(seq), round(mean_plddt, 2), str(pdb_path)))
