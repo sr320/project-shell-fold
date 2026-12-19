@@ -132,8 +132,9 @@ phases:
       pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign
       directory. The fold-matched arm F1 holds {f1_pairs} pairs, drawn from every viral
       protein or Merizo domain whose phase 2 fold-family call maps to a host axis, and the
-      control arms are {control_pct}% of the campaign. The design was re-run on 2026-12-18
-      after phase 2; the campaign directory still holds the earlier one and has to be
+      control arms are {control_pct}% of the campaign. The design was last re-run on
+      2026-12-19, after phase 2 was repeated on the promoted structures and the fold-family
+      table corrected; the campaign directory still holds the earlier one and has to be
       rebuilt from it.
   - id: "4"
     title: MSAs, off-cluster
