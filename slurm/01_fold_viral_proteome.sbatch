@@ -99,19 +99,18 @@ if [[ -s "${LOW}" && ! -f "${AF2_DONE}" ]]; then
       ${MSA_FLAG} "${AF2_INPUT}" "${AF2_DIR}"
 
   # Promote rank_001 AF2 rescued PDBs into pdbs/ so Phase 2 Foldseek/Merizo uses them.
+  # Promote ONLY where AF2 actually beats ESMFold. Measured on 61 OsHV-1 proteins,
+  # single-sequence AF2 was a coin flip (better in 26/61) and net negative on the
+  # median (39.0 vs 42.7), and it degraded the best models badly -- YP_024600.1
+  # 73.5 -> 40.2. Unconditional promotion silently destroys the structures the
+  # campaign most depends on, so each swap must earn itself.
   mkdir -p "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low"
-  for r1 in "${AF2_DIR}"/*_unrelaxed_rank_001_*.pdb; do
-    [[ -s "${r1}" ]] || continue
-    base="$(basename "${r1}")"
-    pid="${base%%_unrelaxed_rank_001_*}"
-    if [[ -s "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb" ]]; then
-      mv -f "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb" \
-            "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low/${pid}.pdb"
-    fi
-    cp -f "${r1}" "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb.part"
-    mv -f "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb.part" \
-          "${GS_PROJECT}/results/phase1_fold/pdbs/${pid}.pdb"
-  done
+  "${STRUCT_ENV}/bin/python" -I "${GS_PROJECT}/scripts/promote_af2.py" \
+      --af2-dir "${AF2_DIR}" \
+      --pdb-dir "${GS_PROJECT}/results/phase1_fold/pdbs" \
+      --superseded-dir "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low" \
+      --summary-tsv "${GS_PROJECT}/results/phase1_fold/viral_plddt.tsv" \
+      --promotion-log "${GS_PROJECT}/results/phase1_fold/af2_promotion.tsv"
   touch "${AF2_DONE}"
 elif [[ -f "${AF2_DONE}" ]]; then
   echo "[1B] skip: AF2 rescue already completed and promoted into pdbs/"
