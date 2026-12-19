@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-19T16:34:03+00:00",
- "commit": "410d11d",
- "commit_date": "2026-12-19T04:28:08-08:00",
+ "generated_at": "2026-12-19T17:15:42+00:00",
+ "commit": "49fe0b8",
+ "commit_date": "2026-12-19T09:01:26-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -51,7 +51,7 @@
    "title": "Domains, Foldseek and fold-family calls",
    "status": "done",
    "summary": "58 fold-family calls over 25 viral proteins. 39 are remote structural matches; the other 19 are the virus matching its own database entries.",
-   "note": "slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the 110 viral structures into 250 domains; Foldseek then searched full-length structures and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 58 fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11 BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed none, which is the viral fold database earning its place. But BFVD is built from UniProt viral proteins and contains OsHV-1 itself: 19 of the 58 calls are the protein matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1 is ORF118 and hits \"Putative RING finger protein ORF118\". Those are annotation transfer, not structural inference, and are labelled \"self\" in the evidence column. The 39 remote calls over 19 proteins are the real result, and they are not spread evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those without, so they concentrate where the structures are good. Foldseek runs on CPU - the container ships no CUDA build, and --gpu parses but dies - and the databases are staged onto node-local disk first, because the searches are seek-bound rather than bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen here."
+   "note": "slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the 110 viral structures into 250 domains; Foldseek then searched full-length structures and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 58 fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11 BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed none, which is the viral fold database earning its place. But BFVD is built from UniProt viral proteins and contains OsHV-1 itself: 19 of the 58 calls are the protein matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1 is ORF118 and hits \"Putative RING finger protein ORF118\". Those are annotation transfer, not structural inference, and are labelled \"self\" in the evidence column. The 39 remote calls over 19 proteins are the real result, and they are not spread evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those without, so they concentrate where the structures are good. Foldseek runs on CPU - the container ships no CUDA build, and --gpu parses but dies - and the databases are staged onto node-local disk first, because the searches are seek-bound rather than bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen here. Re-run 2026-12-19 after phase 1B promoted better models for YP_024594.1 and YP_024626.1, to see whether the fold calls depended on the structures they came from. They did not: all 58 calls keep their family, axis and self-or-remote verdict. What sharpened is the evidence beneath them. YP_024594.1 resolved a fourth Merizo domain (237 sequences, from 236) and its best match moved from a generic ribonucleoside-diphosphate reductase at TM 0.921 to the large subunit specifically at 0.985, with a genuine remote homolog at 41.7% identity and TM 0.908 now visible; YP_024626.1 went from 0.935 to 0.982 against its own ORF87 entry, annotated there as a putative apoptosis inhibitor, which corroborates the BIR/IAP call the remote hits already supported. The domain searches gained about 900 hits. Worth knowing: YP_024594.1 is confidently a ribonucleotide reductase large subunit and still receives no call, because no pattern in the family table matches one. It is a core replication enzyme rather than an immune-axis fold, so it would map to no axis and add no fold-matched pairs, but the silence is a gap in the taxonomy and not a negative result."
   },
   {
    "id": "3",
@@ -592,18 +592,6 @@
     "target_header": "Q8B9I1 Inhibitor of apoptosis-2"
    },
    {
-    "protein_id": "YP_024626.1",
-    "is_domain": true,
-    "orf": "ORF87",
-    "evidence": "remote",
-    "fold_family": "bir_iap_like",
-    "source_db": "bfvd",
-    "alntmscore": 0.9972,
-    "prob": 1.0,
-    "fident": 38.0,
-    "target_header": "B2KX44 IAP-3 (Inhibitor of apoptosis 3)"
-   },
-   {
     "protein_id": "YP_024638.1",
     "is_domain": false,
     "orf": "ORF99",
@@ -617,15 +605,15 @@
    },
    {
     "protein_id": "YP_024626.1",
-    "is_domain": false,
+    "is_domain": true,
     "orf": "ORF87",
     "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
-    "alntmscore": 0.9878,
+    "alntmscore": 0.9887,
     "prob": 1.0,
-    "fident": 33.3,
-    "target_header": "B2YG55 Inhibitor of apoptosis protein"
+    "fident": 38.0,
+    "target_header": "B2KX44 IAP-3 (Inhibitor of apoptosis 3)"
    },
    {
     "protein_id": "YP_024635.1",
@@ -638,6 +626,18 @@
     "prob": 1.0,
     "fident": 44.4,
     "target_header": "A0A346RNW9 Iap-3"
+   },
+   {
+    "protein_id": "YP_024626.1",
+    "is_domain": false,
+    "orf": "ORF87",
+    "evidence": "remote",
+    "fold_family": "bir_iap_like",
+    "source_db": "bfvd",
+    "alntmscore": 0.9842,
+    "prob": 1.0,
+    "fident": 33.3,
+    "target_header": "B2YG55 Inhibitor of apoptosis protein"
    },
    {
     "protein_id": "YP_024586.1",
@@ -682,10 +682,10 @@
     "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
-    "alntmscore": 0.8873,
+    "alntmscore": 0.9064,
     "prob": 1.0,
-    "fident": 27.3,
-    "target_header": "A0A161CD50 IAP-5"
+    "fident": 24.3,
+    "target_header": "A0A9C7CCK9 Baculoviral IAP repeat-containing protein"
    },
    {
     "protein_id": "YP_024552.1",

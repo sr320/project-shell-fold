@@ -92,6 +92,21 @@ phases:
       onto node-local disk first, because the searches are seek-bound rather than
       bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen
       here.
+      Re-run 2026-12-19 after phase 1B promoted better models for YP_024594.1 and
+      YP_024626.1, to see whether the fold calls depended on the structures they came from.
+      They did not: all {fold_calls} calls keep their family, axis and self-or-remote verdict.
+      What sharpened is the evidence beneath them. YP_024594.1 resolved a fourth Merizo
+      domain (237 sequences, from 236) and its best match moved from a generic
+      ribonucleoside-diphosphate reductase at TM 0.921 to the large subunit specifically at
+      0.985, with a genuine remote homolog at 41.7% identity and TM 0.908 now visible;
+      YP_024626.1 went from 0.935 to 0.982 against its own ORF87 entry, annotated there as a
+      putative apoptosis inhibitor, which corroborates the BIR/IAP call the remote hits
+      already supported. The domain searches gained about 900 hits.
+      Worth knowing: YP_024594.1 is confidently a ribonucleotide reductase large subunit and
+      still receives no call, because no pattern in the family table matches one. It is a
+      core replication enzyme rather than an immune-axis fold, so it would map to no axis
+      and add no fold-matched pairs, but the silence is a gap in the taxonomy and not a
+      negative result.
   - id: "3"
     title: Pair design and bundle
     status: in_progress
