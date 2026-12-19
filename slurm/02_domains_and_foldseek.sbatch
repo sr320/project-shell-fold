@@ -122,6 +122,37 @@ PY
   mv -f "${OUT}/domains.faa.part" "${OUT}/domains.faa"
 fi
 
+# ---------------------------------------------------------------------------
+# Stage the databases onto node-local disk first.
+#
+# Foldseek's structurealign reads target structures in random order. On the
+# parallel filesystem that is latency-bound, not bandwidth-bound: measured at
+# ~2,700 major page faults a minute, about 45 random reads a second, which left
+# the process at under 1% CPU whether the databases sat on scrubbed (11.3 MB/s)
+# or srlab (61.8 MB/s), and whether mmapped or read with --db-load-mode 1.
+# Moving bytes faster could not help something waiting on seeks.
+#
+# /scr is node-local disk, where a seek costs ~0.1 ms instead of ~20 ms. One
+# sequential bulk copy up front buys that for the whole search. Not /dev/shm:
+# tmpfs pages count against the job's cgroup memory limit.
+# ---------------------------------------------------------------------------
+STAGE="/scr/${USER}/shellfold_${SLURM_JOB_ID:-manual}"
+mkdir -p "${STAGE}"
+# Clean up node-local scratch however the job exits, including on preemption.
+trap 'rm -rf "${STAGE}"' EXIT
+
+stage_db () {
+  local db="$1" f n
+  for f in "${FOLDSEEK_DB_DIR}/${db}"*; do
+    [[ -e "${f}" ]] || continue
+    n="$(basename "${f}")"
+    # The _pad copies exist only for --gpu, which this image cannot do. Skip
+    # them rather than spend minutes copying gigabytes nothing will read.
+    [[ "${n}" == *_pad* ]] && continue
+    [[ -s "${STAGE}/${n}" ]] || cp -a "${f}" "${STAGE}/${n}"
+  done
+}
+
 echo "[2B] Foldseek (CPU), full-length and domains, against the fetched databases"
 for UNIT in fulllength domains; do
   SRC="${PDBS}"; [[ "${UNIT}" == "domains" ]] && SRC="${DOM}"
@@ -131,7 +162,7 @@ for UNIT in fulllength domains; do
   # query database is rebuilt when absent. It is seconds of work on ~130 structures.
   if [[ ! -s "${TMPDIR}/p2/${UNIT}_db" ]]; then
     apptainer exec --nv \
-      --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
+      --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED},/scr:/scr" \
       "${GS_PROJECT}/containers/foldseek_gpu.sif" \
       "${FOLDSEEK_BIN}" createdb "${SRC}" "${TMPDIR}/p2/${UNIT}_db"
   fi
@@ -146,14 +177,18 @@ for UNIT in fulllength domains; do
       echo "  MISSING database ${DB}; skipping (re-run after fetching it)"
       continue
     fi
+    if [[ ! -s "${STAGE}/${DB}" ]]; then
+      echo "  staging ${DB} onto node-local disk"
+      stage_db "${DB}"
+    fi
     echo "  ${UNIT} vs ${DB}"
     # Write to .part and rename, so a kill mid-search cannot leave a truncated file
     # that the skip check above would read as a finished search.
     apptainer exec --nv \
-      --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
+      --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED},/scr:/scr" \
       "${GS_PROJECT}/containers/foldseek_gpu.sif" \
       "${FOLDSEEK_BIN}" easy-search "${TMPDIR}/p2/${UNIT}_db" \
-        "${FOLDSEEK_DB_DIR}/${DB}" \
+        "${STAGE}/${DB}" \
         "${HIT}.part" \
         "${TMPDIR}/p2/tmp_${UNIT}_${DB}" \
         --threads "${SLURM_CPUS_PER_TASK:-8}" \
