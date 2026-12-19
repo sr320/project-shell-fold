@@ -13,8 +13,14 @@
 # Phase 2: the hinge of the whole project.
 #
 # Merizo splits the 20 viral proteins over 700 aa and the 346 held oyster proteins
-# into domains, so a 1,878 aa ORF can enter a co-fold at all. GPU Foldseek then
-# searches every viral structure and domain against four databases.
+# into domains, so a 1,878 aa ORF can enter a co-fold at all. Foldseek then
+# searches every viral structure and domain against the fetched databases.
+#
+# Foldseek runs on CPU: the only binaries in the image are foldseek_avx2 and
+# foldseek_sse41, both compiled without CUDA. "--gpu 1" parses (the flag is in
+# the help text) and then dies with "MMseqs2 was compiled without CUDA support".
+# With ~110 queries CPU is ample; GPU search is for large query sets, not ours.
+# Searching the raw databases, not the _pad copies, which exist only for --gpu.
 #
 # BFVD is the one that matters. It is the viral fold database, and a malacoherpes-
 # virus protein with no sequence relative anywhere may still land on a herpesvirus
@@ -51,15 +57,35 @@ if [[ -s "${OUT}/merizo_domains.tsv" && -s "${OUT}/domains.faa" ]]; then
   echo "[2A] skip: Merizo output and domains.faa already present"
 else
   echo "[2A] Merizo domain segmentation"
-  # Run inside ${DOM} so --save_domains writes domain PDBs cleanly into ${DOM}.
-  (
-    cd "${DOM}"
-    # Conda env, not a container: no pullable merizo image exists.
-    "${STRUCT_ENV}/bin/python" "${MERIZO_DIR}/predict.py" -d cuda -i "${PDBS}"/*.pdb \
-        --save_domains \
-        > "${OUT}/merizo_domains.tsv.part"
-  )
+  # Merizo writes its outputs NEXT TO EACH INPUT FILE, not into the working
+  # directory, and names domain structures "<id>_merizo_v2_NN.dom_pdb". Running
+  # from ${DOM} therefore produced nothing here and quietly littered ${PDBS}.
+  # Run from anywhere, then collect the artifacts out of ${PDBS} ourselves.
+  # Conda env, not a container: no pullable merizo image exists.
+  "${STRUCT_ENV}/bin/python" "${MERIZO_DIR}/predict.py" -d cuda -i "${PDBS}"/*.pdb \
+      --save_domains \
+      > "${OUT}/merizo_domains.tsv.part"
   mv -f "${OUT}/merizo_domains.tsv.part" "${OUT}/merizo_domains.tsv"
+
+  # Move domain structures into ${DOM} under a .pdb name Foldseek will accept.
+  # .dom_pdb / .pdb2 / .domains do not match the *.pdb glob that builds the
+  # full-length query set, so the 110 monomers were never contaminated -- but
+  # leaving the clutter in ${PDBS} invites exactly that, so clear it out.
+  _moved=0
+  for _d in "${PDBS}"/*_merizo_v2_*.dom_pdb; do
+    [[ -s "${_d}" ]] || continue
+    _b="$(basename "${_d}")"
+    mv -f "${_d}" "${DOM}/${_b%.dom_pdb}.pdb"
+    _moved=$((_moved + 1))
+  done
+  rm -f "${PDBS}"/*_merizo_v2.domains "${PDBS}"/*_merizo_v2.pdb2 \
+        "${PDBS}"/*_merizo_v2.pdb 2>/dev/null || true
+  echo "[2A] collected ${_moved} domain structures into ${DOM}"
+  if [[ "${_moved}" -eq 0 ]]; then
+    echo "[2A] FAILED: Merizo produced no domain structures; refusing to continue"
+    echo "     with an empty domain set (check ${OUT}/merizo_domains.tsv)."
+    exit 1
+  fi
 
   # Extract sequences of Merizo domain PDBs (>= 50 aa) into domains.faa so Phase 3/4 can
   # co-fold domains of oversize viral proteins.
@@ -92,7 +118,7 @@ PY
   mv -f "${OUT}/domains.faa.part" "${OUT}/domains.faa"
 fi
 
-echo "[2B] GPU Foldseek, full-length and domains, against four databases"
+echo "[2B] Foldseek (CPU), full-length and domains, against the fetched databases"
 for UNIT in fulllength domains; do
   SRC="${PDBS}"; [[ "${UNIT}" == "domains" ]] && SRC="${DOM}"
   compgen -G "${SRC}/*.pdb" > /dev/null || { echo "  no structures in ${SRC}, skipping ${UNIT}"; continue; }
@@ -112,8 +138,8 @@ for UNIT in fulllength domains; do
       echo "  skip ${UNIT} vs ${DB}: $(wc -l < "${HIT}") hits already"
       continue
     fi
-    if [[ ! -e "${FOLDSEEK_DB_DIR}/${DB}_pad" ]]; then
-      echo "  MISSING database ${DB}_pad; skipping (re-run after fetching it)"
+    if [[ ! -e "${FOLDSEEK_DB_DIR}/${DB}" ]]; then
+      echo "  MISSING database ${DB}; skipping (re-run after fetching it)"
       continue
     fi
     echo "  ${UNIT} vs ${DB}"
@@ -123,9 +149,10 @@ for UNIT in fulllength domains; do
       --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
       "${GS_PROJECT}/containers/foldseek_gpu.sif" \
       "${FOLDSEEK_BIN}" easy-search "${TMPDIR}/p2/${UNIT}_db" \
-        "${FOLDSEEK_DB_DIR}/${DB}_pad" \
+        "${FOLDSEEK_DB_DIR}/${DB}" \
         "${HIT}.part" \
-        "${TMPDIR}/p2/tmp_${UNIT}_${DB}" --gpu 1 \
+        "${TMPDIR}/p2/tmp_${UNIT}_${DB}" \
+        --threads "${SLURM_CPUS_PER_TASK:-8}" \
         --format-output "query,target,fident,alnlen,evalue,bits,qcov,tcov,alntmscore,prob,theader"
     mv -f "${HIT}.part" "${HIT}"
   done
