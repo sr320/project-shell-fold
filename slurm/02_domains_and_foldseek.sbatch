@@ -158,13 +158,32 @@ for UNIT in fulllength domains; do
   SRC="${PDBS}"; [[ "${UNIT}" == "domains" ]] && SRC="${DOM}"
   compgen -G "${SRC}/*.pdb" > /dev/null || { echo "  no structures in ${SRC}, skipping ${UNIT}"; continue; }
 
-  # TMPDIR may be node-local and is certainly not guaranteed across a requeue, so the
-  # query database is rebuilt when absent. It is seconds of work on ~130 structures.
-  if [[ ! -s "${TMPDIR}/p2/${UNIT}_db" ]]; then
+  # Rebuild the query database when it is ABSENT **or STALE**. Absence alone is
+  # not enough: TMPDIR here is ${GS_PROJECT}/tmp, which persists, so a database
+  # built from an earlier set of structures survives and gets silently searched
+  # again. That is not hypothetical -- after phase 1B promoted better models for
+  # YP_024594.1 and YP_024626.1, a full phase 2 re-run returned TM-scores
+  # identical to four significant figures, because Merizo had re-segmented the
+  # new structures while Foldseek went on querying a database built from the old
+  # ones. A re-run that cannot see new inputs is worse than no re-run: it looks
+  # like evidence that nothing changed.
+  QDB="${TMPDIR}/p2/${UNIT}_db"
+  STALE=""
+  [[ -s "${QDB}" ]] && STALE="$(find "${SRC}" -name '*.pdb' -newer "${QDB}" -print -quit 2>/dev/null)"
+  if [[ ! -s "${QDB}" || -n "${STALE}" ]]; then
+    [[ -n "${STALE}" ]] && echo "  ${UNIT}: structures are newer than the query db; rebuilding"
+    # Remove the sidecars too (.index, .dbtype, _h, _h.index, _ss...), or createdb
+    # writes a new database beside the remains of the old one.
+    rm -f "${QDB}" "${QDB}".* "${QDB}"_h "${QDB}"_h.* "${QDB}"_ss "${QDB}"_ss.* \
+          "${QDB}"_ca "${QDB}"_ca.* 2>/dev/null || true
+    # The hit tables below were produced from the previous query db, so they are
+    # stale by the same argument. Drop them rather than let the skip check serve
+    # yesterday's answer.
+    rm -f "${OUT}/${UNIT}_vs_"*.tsv
     apptainer exec --nv \
       --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED},/scr:/scr" \
       "${GS_PROJECT}/containers/foldseek_gpu.sif" \
-      "${FOLDSEEK_BIN}" createdb "${SRC}" "${TMPDIR}/p2/${UNIT}_db"
+      "${FOLDSEEK_BIN}" createdb "${SRC}" "${QDB}"
   fi
 
   for DB in ${FOLDSEEK_DBS}; do
