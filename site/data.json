@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-19T02:53:25+00:00",
- "commit": "8186f9f",
+ "generated_at": "2026-12-19T02:57:04+00:00",
+ "commit": "8837b5d",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -42,7 +42,7 @@
    "id": "2",
    "title": "Domains, Foldseek and fold-family calls",
    "status": "done",
-   "note": "slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the 110 viral structures into 250 domains; Foldseek then searched full-length structures and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 58 fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11 BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed none, which is the viral fold database earning its place. The calls are not an artefact of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those without, so they concentrate where the structures are good. Foldseek runs on CPU - the container ships no CUDA build, and --gpu parses but dies - and the databases are staged onto node-local disk first, because the searches are seek-bound rather than bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen here."
+   "note": "slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the 110 viral structures into 250 domains; Foldseek then searched full-length structures and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 58 fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11 BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed none, which is the viral fold database earning its place. But BFVD is built from UniProt viral proteins and contains OsHV-1 itself: 19 of the 58 calls are the protein matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1 is ORF118 and hits \"Putative RING finger protein ORF118\". Those are annotation transfer, not structural inference, and are labelled \"self\" in the evidence column. The 39 remote calls over 19 proteins are the real result, and they are not spread evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those without, so they concentrate where the structures are good. Foldseek runs on CPU - the container ships no CUDA build, and --gpu parses but dies - and the databases are staged onto node-local disk first, because the searches are seek-bound rather than bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen here."
   },
   {
    "id": "3",
@@ -489,6 +489,39 @@
    {
     "label": "nuclease",
     "n": 2
+   }
+  ],
+  "self_matches": 19,
+  "remote_matches": 39,
+  "remote_proteins": 19,
+  "remote_families": [
+   {
+    "label": "polymerase_fold",
+    "n": 17
+   },
+   {
+    "label": "bir_iap_like",
+    "n": 11
+   },
+   {
+    "label": "membrane_glycoprotein",
+    "n": 3
+   },
+   {
+    "label": "nucleotidyltransferase",
+    "n": 3
+   },
+   {
+    "label": "rna_helicase",
+    "n": 2
+   },
+   {
+    "label": "nuclease",
+    "n": 2
+   },
+   {
+    "label": "ring_e3_ligase",
+    "n": 1
    }
   ],
   "by_db": [

@@ -37,7 +37,14 @@ phases:
       fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11
       BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA
       helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed
-      none, which is the viral fold database earning its place. The calls are not an artefact
+      none, which is the viral fold database earning its place. But BFVD is built from
+      UniProt viral proteins and contains OsHV-1 itself: 19 of the 58 calls are the protein
+      matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1
+      is ORF118 and hits "Putative RING finger protein ORF118". Those are annotation
+      transfer, not structural inference, and are labelled "self" in the evidence column.
+      The 39 remote calls over 19 proteins are the real result, and they are not spread
+      evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while
+      BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact
       of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those
       without, so they concentrate where the structures are good. Foldseek runs on CPU - the
       container ships no CUDA build, and --gpu parses but dies - and the databases are staged

@@ -1,59 +1,59 @@
-protein_id	orf	unit	query	fold_family	maps_to_axis	source_db	alntmscore	prob	fident	evalue	target_header
-YP_024638.1_merizo_v2		domains	YP_024638.1_merizo_v2_01	bir_iap_like	apoptosis	bfvd	0.9987	1	44.3	4.913E-09	A0A916KNX1 Inhibitor of apoptosis 3
-YP_024586.1_merizo_v2		domains	YP_024586.1_merizo_v2_03	bir_iap_like	apoptosis	bfvd	0.9979	1	32.6	8.824E-05	Q8B9I1 Inhibitor of apoptosis-2
-YP_024626.1_merizo_v2		domains	YP_024626.1_merizo_v2_02	bir_iap_like	apoptosis	bfvd	0.9972	1	38	1.034E-08	B2KX44 IAP-3 (Inhibitor of apoptosis 3)
-YP_024638.1	ORF99	fulllength	YP_024638.1	bir_iap_like	apoptosis	bfvd	0.9951	1	36.4	3.218E-09	A0AAF1D274 Iap-3
-YP_024644.1_merizo_v2		domains	YP_024644.1_merizo_v2_03	ring_e3_ligase	ubiquitin	bfvd	0.9946	1	100	3.938E-16	V9QL67 RING-type domain-containing protein
-YP_024586.1_merizo_v2		domains	YP_024586.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	0.9894	1	100	2.761E-13	V9QMT8 RING-type domain-containing protein
-YP_024626.1	ORF87	fulllength	YP_024626.1	bir_iap_like	apoptosis	bfvd	0.9878	1	33.3	4.038E-06	B2YG55 Inhibitor of apoptosis protein
-YP_024635.1_merizo_v2		domains	YP_024635.1_merizo_v2_01	bir_iap_like	apoptosis	bfvd	0.9878	1	44.4	8.983E-04	A0A346RNW9 Iap-3
-YP_024644.1_merizo_v2		domains	YP_024644.1_merizo_v2_04	ring_e3_ligase	ubiquitin	bfvd	0.9526	1	100	1.729E-12	V9QMD6 RING-type domain-containing protein
-YP_024586.1_merizo_v2		domains	YP_024586.1_merizo_v2_02	bir_iap_like	apoptosis	bfvd	0.9409	1	38.8	8.083E-07	B0FDN4 Inhibitor of apoptosis protein 3
-YP_024572.1_merizo_v2		domains	YP_024572.1_merizo_v2_01	polymerase_fold		bfvd	0.9288	1	22.6	2.847E-07	A0A3G1E449 RNA-directed DNA polymerase (EC 2.7.7.49)
-YP_024597.1_merizo_v2		domains	YP_024597.1_merizo_v2_02	membrane_glycoprotein	entry_adhesion	bfvd	0.9266	1	100	1.439E-06	V9QL85 Envelope glycoprotein H
-YP_024614.1_merizo_v2		domains	YP_024614.1_merizo_v2_01	polymerase_fold		bfvd	0.9217	1	20.3	2.777E-07	A0A4Y1PHH6 RNA-directed DNA polymerase (EC 2.7.7.49)
-YP_024626.1_merizo_v2		domains	YP_024626.1_merizo_v2_01	bir_iap_like	apoptosis	bfvd	0.8873	1	27.3	6.046E-04	A0A161CD50 IAP-5
-YP_024552.1_merizo_v2		domains	YP_024552.1_merizo_v2_01	polymerase_fold		bfvd	0.8665	1	17.8	1.663E-09	V5L5T7 D5-like helicase-primase
-YP_024572.1	ORF27	fulllength	YP_024572.1	polymerase_fold		bfvd	0.866	1	22	5.723E-08	A0AA49QA54 RNA-directed DNA polymerase (EC 2.7.7.49)
-YP_024636.1_merizo_v2		domains	YP_024636.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	0.8625	1	100	4.237E-10	V9QMY1 RING-type domain-containing protein
-YP_024607.1_merizo_v2		domains	YP_024607.1_merizo_v2_01	rna_helicase	rna_sensing	bfvd	0.8491	1	33.2	2.655E-26	A0A143DGW3 Putative DEAD-box ATP-dependent RNA helicase
-YP_024647.1_merizo_v2		domains	YP_024647.1_merizo_v2_02	polymerase_fold		bfvd	0.8132	1	20.6	6.111E-12	A0A2Z5U646 DNA packaging terminase subunit 1
-YP_024552.1_merizo_v2		domains	YP_024552.1_merizo_v2_03	polymerase_fold		bfvd	0.8061	1	19.8	4.028E-06	A0A2H4UWD0 DEXDc helicase-primase
-YP_024593.1_merizo_v2		domains	YP_024593.1_merizo_v2_01	polymerase_fold		bfvd	0.804	1	32.7	1.514E-20	Q6R7L6 Putative primase (EC 2.7.7.-)
-YP_024647.1_merizo_v2		domains	YP_024647.1_merizo_v2_03	polymerase_fold		bfvd	0.7948	1	13.2	9.420E-08	G9IXP9 DNA packaging protein (DNA packaging terminase subunit 1) (ORF42)
-YP_024634.1	ORF95	fulllength	YP_024634.1	nuclease		bfvd	0.7935	1	22.9	7.841E-20	A0A143DHA8 PD-(D/E)XK endonuclease-like domain-containing protein
-YP_024634.1_merizo_v2		domains	YP_024634.1_merizo_v2_01	nuclease		bfvd	0.7935	1	22.9	4.921E-20	A0A143DHA8 PD-(D/E)XK endonuclease-like domain-containing protein
-YP_024657.1_merizo_v2		domains	YP_024657.1_merizo_v2_01	polymerase_fold		bfvd	0.781	1	20	3.641E-04	A0A2H4UWD6 DEXDc helicase-primase
-YP_024597.1_merizo_v2		domains	YP_024597.1_merizo_v2_01	membrane_glycoprotein	entry_adhesion	bfvd	0.7803	1	62.3	4.425E-52	V9QL85 Envelope glycoprotein H
-YP_024607.1	ORF67	fulllength	YP_024607.1	rna_helicase	rna_sensing	bfvd	0.7663	1	30.6	1.398E-31	K4JV47 Putative DEAD-box ATP-dependent RNA helicase
-YP_024614.1	ORF75	fulllength	YP_024614.1	polymerase_fold		bfvd	0.7662	1	19.1	5.017E-07	A0A3G1E440 RNA-directed DNA polymerase (EC 2.7.7.49)
-YP_024657.1	ORF115	fulllength	YP_024657.1	polymerase_fold		bfvd	0.7562	1	20.1	2.461E-04	A0A2H4UWD6 DEXDc helicase-primase
-YP_024647.1	ORF109	fulllength	YP_024647.1	polymerase_fold		bfvd	0.7541	1	12.1	6.428E-05	A0A896ZHN3 Terminase large subunit
-YP_024659.1_merizo_v2		domains	YP_024659.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	0.7347	1	39.4	5.573E-05	Q6R797 Putative RING finger protein ORF118
-YP_024554.1_merizo_v2		domains	YP_024554.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	0.7312	1	100	5.487E-07	Q6R7L4 Putative RING finger protein ORF9
-YP_024593.1_merizo_v2		domains	YP_024593.1_merizo_v2_03	polymerase_fold		bfvd	0.7183	1	33.2	1.563E-38	Q6R7L6 Putative primase (EC 2.7.7.-)
-YP_024606.1_merizo_v2		domains	YP_024606.1_merizo_v2_02	polymerase_fold		bfvd	0.7173	1	12.1	1.651E-04	M1GVM5 DNA primase
-YP_024552.1	ORF7	fulllength	YP_024552.1	polymerase_fold		bfvd	0.7032	1	13	3.022E-11	A0A2H4UWD6 DEXDc helicase-primase
-YP_024593.1	ORF49	fulllength	YP_024593.1	polymerase_fold		bfvd	0.7026	1	9.3	2.479E-13	A0A1I9KFB2 Primase
-YP_024659.1_merizo_v2		domains	YP_024659.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	0.6891	1	98.3	1.386E-05	V9QLB8 RING-type domain-containing protein
-YP_024644.1_merizo_v2		domains	YP_024644.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	0.6701	1	100	2.466E-06	V9QMD6 RING-type domain-containing protein
-YP_024565.1_merizo_v2		domains	YP_024565.1_merizo_v2_03	nucleotidyltransferase	dna_sensing	bfvd	0.6529	1	14	8.483E-04	A0A345KZB4 Nucleotidyltransferase
-YP_024663.1_merizo_v2		domains	YP_024663.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	0.646	1	100	7.621E-11	I2E7F8 RING finger protein
-YP_024644.1	ORF106	fulllength	YP_024644.1	bir_iap_like	apoptosis	bfvd	0.618	1	21.5	1.341E-05	A0A9C7BLW1 Baculoviral IAP repeat-containing protein
-YP_024605.1_merizo_v2		domains	YP_024605.1_merizo_v2_01	nucleotidyltransferase	dna_sensing	bfvd	0.6161	1	12.8	5.842E-05	A0A0F6SIV9 2'-5' RNA ligase
-YP_024635.1_merizo_v2		domains	YP_024635.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	0.5997	1	100	3.233E-13	V9QMF2 RING-type domain-containing protein
-YP_024608.1_merizo_v2		domains	YP_024608.1_merizo_v2_01	membrane_glycoprotein	entry_adhesion	bfvd	0.5817	1	21.1	2.788E-19	V9QL85 Envelope glycoprotein H
-YP_024605.1	ORF64	fulllength	YP_024605.1	nucleotidyltransferase	dna_sensing	bfvd	0.579	1	13.4	1.389E-04	A0A0F6SIV9 2'-5' RNA ligase
-YP_024586.1	ORF42	fulllength	YP_024586.1	bir_iap_like	apoptosis	bfvd	0.5731	1	23.1	8.710E-09	A0A2S1XBE3 IAP-3
-YP_024663.1	ORF121	fulllength	YP_024663.1	ring_e3_ligase	ubiquitin	bfvd	0.5362	1	100	8.953E-17	I2E7F8 RING finger protein
-YP_024606.1	ORF66	fulllength	YP_024606.1	polymerase_fold		bfvd	0.4946	1	10.1	6.064E-04	M1HS86 DNA primase
-YP_024550.1_merizo_v2		domains	YP_024550.1_merizo_v2_01	polymerase_fold		bfvd	0.4861	1	100	1.310E-07	A0A077H4N7 DNA polymerase I conserved domain protein
-YP_024597.1	ORF54	fulllength	YP_024597.1	membrane_glycoprotein	entry_adhesion	bfvd	0.4794	1	100	5.435E-101	V9QL85 Envelope glycoprotein H
-YP_024659.1_merizo_v2		domains	YP_024659.1_merizo_v2_03	ring_e3_ligase	ubiquitin	bfvd	0.455	1	100	1.103E-15	Q6R796 Putative RING finger protein ORF117
-YP_024636.1	ORF97	fulllength	YP_024636.1	ring_e3_ligase	ubiquitin	bfvd	0.4518	1	99.4	1.401E-25	V9QMY1 RING-type domain-containing protein
-YP_024635.1	ORF96	fulllength	YP_024635.1	bir_iap_like	apoptosis	bfvd	0.4457	1	22.5	1.570E-04	A0A1S5YDA9 Putative inhibitor of apoptosis
-YP_024660.1_merizo_v2		domains	YP_024660.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	0.4444	1	100	1.280E-14	Q6R797 Putative RING finger protein ORF118
-YP_024550.1	ORF4	fulllength	YP_024550.1	polymerase_fold		bfvd	0.4423	1	99	1.762E-08	W0FY47 DNA polymerase I conserved domain protein
-YP_024608.1	ORF68	fulllength	YP_024608.1	membrane_glycoprotein	entry_adhesion	bfvd	0.4422	1	23	2.779E-33	V9QL85 Envelope glycoprotein H
-YP_024582.1_merizo_v2		domains	YP_024582.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	0.4364	1	98.5	4.584E-06	V9QMW7 RING-type domain-containing protein
-YP_024554.1_merizo_v2		domains	YP_024554.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	0.4152	1	98.8	2.153E-21	V9QMD8 RING-type domain-containing protein
+protein_id	orf	unit	query	fold_family	maps_to_axis	source_db	evidence	alntmscore	prob	fident	evalue	target_header
+YP_024638.1_merizo_v2		domains	YP_024638.1_merizo_v2_01	bir_iap_like	apoptosis	bfvd	remote	0.9987	1	44.3	4.913E-09	A0A916KNX1 Inhibitor of apoptosis 3
+YP_024586.1_merizo_v2		domains	YP_024586.1_merizo_v2_03	bir_iap_like	apoptosis	bfvd	remote	0.9979	1	32.6	8.824E-05	Q8B9I1 Inhibitor of apoptosis-2
+YP_024626.1_merizo_v2		domains	YP_024626.1_merizo_v2_02	bir_iap_like	apoptosis	bfvd	remote	0.9972	1	38	1.034E-08	B2KX44 IAP-3 (Inhibitor of apoptosis 3)
+YP_024638.1	ORF99	fulllength	YP_024638.1	bir_iap_like	apoptosis	bfvd	remote	0.9951	1	36.4	3.218E-09	A0AAF1D274 Iap-3
+YP_024644.1_merizo_v2		domains	YP_024644.1_merizo_v2_03	ring_e3_ligase	ubiquitin	bfvd	self	0.9946	1	100	3.938E-16	V9QL67 RING-type domain-containing protein
+YP_024586.1_merizo_v2		domains	YP_024586.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	self	0.9894	1	100	2.761E-13	V9QMT8 RING-type domain-containing protein
+YP_024626.1	ORF87	fulllength	YP_024626.1	bir_iap_like	apoptosis	bfvd	remote	0.9878	1	33.3	4.038E-06	B2YG55 Inhibitor of apoptosis protein
+YP_024635.1_merizo_v2		domains	YP_024635.1_merizo_v2_01	bir_iap_like	apoptosis	bfvd	remote	0.9878	1	44.4	8.983E-04	A0A346RNW9 Iap-3
+YP_024644.1_merizo_v2		domains	YP_024644.1_merizo_v2_04	ring_e3_ligase	ubiquitin	bfvd	self	0.9526	1	100	1.729E-12	V9QMD6 RING-type domain-containing protein
+YP_024586.1_merizo_v2		domains	YP_024586.1_merizo_v2_02	bir_iap_like	apoptosis	bfvd	remote	0.9409	1	38.8	8.083E-07	B0FDN4 Inhibitor of apoptosis protein 3
+YP_024572.1_merizo_v2		domains	YP_024572.1_merizo_v2_01	polymerase_fold		bfvd	remote	0.9288	1	22.6	2.847E-07	A0A3G1E449 RNA-directed DNA polymerase (EC 2.7.7.49)
+YP_024597.1_merizo_v2		domains	YP_024597.1_merizo_v2_02	membrane_glycoprotein	entry_adhesion	bfvd	self	0.9266	1	100	1.439E-06	V9QL85 Envelope glycoprotein H
+YP_024614.1_merizo_v2		domains	YP_024614.1_merizo_v2_01	polymerase_fold		bfvd	remote	0.9217	1	20.3	2.777E-07	A0A4Y1PHH6 RNA-directed DNA polymerase (EC 2.7.7.49)
+YP_024626.1_merizo_v2		domains	YP_024626.1_merizo_v2_01	bir_iap_like	apoptosis	bfvd	remote	0.8873	1	27.3	6.046E-04	A0A161CD50 IAP-5
+YP_024552.1_merizo_v2		domains	YP_024552.1_merizo_v2_01	polymerase_fold		bfvd	remote	0.8665	1	17.8	1.663E-09	V5L5T7 D5-like helicase-primase
+YP_024572.1	ORF27	fulllength	YP_024572.1	polymerase_fold		bfvd	remote	0.866	1	22	5.723E-08	A0AA49QA54 RNA-directed DNA polymerase (EC 2.7.7.49)
+YP_024636.1_merizo_v2		domains	YP_024636.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	self	0.8625	1	100	4.237E-10	V9QMY1 RING-type domain-containing protein
+YP_024607.1_merizo_v2		domains	YP_024607.1_merizo_v2_01	rna_helicase	rna_sensing	bfvd	remote	0.8491	1	33.2	2.655E-26	A0A143DGW3 Putative DEAD-box ATP-dependent RNA helicase
+YP_024647.1_merizo_v2		domains	YP_024647.1_merizo_v2_02	polymerase_fold		bfvd	remote	0.8132	1	20.6	6.111E-12	A0A2Z5U646 DNA packaging terminase subunit 1
+YP_024552.1_merizo_v2		domains	YP_024552.1_merizo_v2_03	polymerase_fold		bfvd	remote	0.8061	1	19.8	4.028E-06	A0A2H4UWD0 DEXDc helicase-primase
+YP_024593.1_merizo_v2		domains	YP_024593.1_merizo_v2_01	polymerase_fold		bfvd	remote	0.804	1	32.7	1.514E-20	Q6R7L6 Putative primase (EC 2.7.7.-)
+YP_024647.1_merizo_v2		domains	YP_024647.1_merizo_v2_03	polymerase_fold		bfvd	remote	0.7948	1	13.2	9.420E-08	G9IXP9 DNA packaging protein (DNA packaging terminase subunit 1) (ORF42)
+YP_024634.1	ORF95	fulllength	YP_024634.1	nuclease		bfvd	remote	0.7935	1	22.9	7.841E-20	A0A143DHA8 PD-(D/E)XK endonuclease-like domain-containing protein
+YP_024634.1_merizo_v2		domains	YP_024634.1_merizo_v2_01	nuclease		bfvd	remote	0.7935	1	22.9	4.921E-20	A0A143DHA8 PD-(D/E)XK endonuclease-like domain-containing protein
+YP_024657.1_merizo_v2		domains	YP_024657.1_merizo_v2_01	polymerase_fold		bfvd	remote	0.781	1	20	3.641E-04	A0A2H4UWD6 DEXDc helicase-primase
+YP_024597.1_merizo_v2		domains	YP_024597.1_merizo_v2_01	membrane_glycoprotein	entry_adhesion	bfvd	remote	0.7803	1	62.3	4.425E-52	V9QL85 Envelope glycoprotein H
+YP_024607.1	ORF67	fulllength	YP_024607.1	rna_helicase	rna_sensing	bfvd	remote	0.7663	1	30.6	1.398E-31	K4JV47 Putative DEAD-box ATP-dependent RNA helicase
+YP_024614.1	ORF75	fulllength	YP_024614.1	polymerase_fold		bfvd	remote	0.7662	1	19.1	5.017E-07	A0A3G1E440 RNA-directed DNA polymerase (EC 2.7.7.49)
+YP_024657.1	ORF115	fulllength	YP_024657.1	polymerase_fold		bfvd	remote	0.7562	1	20.1	2.461E-04	A0A2H4UWD6 DEXDc helicase-primase
+YP_024647.1	ORF109	fulllength	YP_024647.1	polymerase_fold		bfvd	remote	0.7541	1	12.1	6.428E-05	A0A896ZHN3 Terminase large subunit
+YP_024659.1_merizo_v2		domains	YP_024659.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	remote	0.7347	1	39.4	5.573E-05	Q6R797 Putative RING finger protein ORF118
+YP_024554.1_merizo_v2		domains	YP_024554.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	self	0.7312	1	100	5.487E-07	Q6R7L4 Putative RING finger protein ORF9
+YP_024593.1_merizo_v2		domains	YP_024593.1_merizo_v2_03	polymerase_fold		bfvd	remote	0.7183	1	33.2	1.563E-38	Q6R7L6 Putative primase (EC 2.7.7.-)
+YP_024606.1_merizo_v2		domains	YP_024606.1_merizo_v2_02	polymerase_fold		bfvd	remote	0.7173	1	12.1	1.651E-04	M1GVM5 DNA primase
+YP_024552.1	ORF7	fulllength	YP_024552.1	polymerase_fold		bfvd	remote	0.7032	1	13	3.022E-11	A0A2H4UWD6 DEXDc helicase-primase
+YP_024593.1	ORF49	fulllength	YP_024593.1	polymerase_fold		bfvd	remote	0.7026	1	9.3	2.479E-13	A0A1I9KFB2 Primase
+YP_024659.1_merizo_v2		domains	YP_024659.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	self	0.6891	1	98.3	1.386E-05	V9QLB8 RING-type domain-containing protein
+YP_024644.1_merizo_v2		domains	YP_024644.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	self	0.6701	1	100	2.466E-06	V9QMD6 RING-type domain-containing protein
+YP_024565.1_merizo_v2		domains	YP_024565.1_merizo_v2_03	nucleotidyltransferase	dna_sensing	bfvd	remote	0.6529	1	14	8.483E-04	A0A345KZB4 Nucleotidyltransferase
+YP_024663.1_merizo_v2		domains	YP_024663.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	self	0.646	1	100	7.621E-11	I2E7F8 RING finger protein
+YP_024644.1	ORF106	fulllength	YP_024644.1	bir_iap_like	apoptosis	bfvd	remote	0.618	1	21.5	1.341E-05	A0A9C7BLW1 Baculoviral IAP repeat-containing protein
+YP_024605.1_merizo_v2		domains	YP_024605.1_merizo_v2_01	nucleotidyltransferase	dna_sensing	bfvd	remote	0.6161	1	12.8	5.842E-05	A0A0F6SIV9 2'-5' RNA ligase
+YP_024635.1_merizo_v2		domains	YP_024635.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	self	0.5997	1	100	3.233E-13	V9QMF2 RING-type domain-containing protein
+YP_024608.1_merizo_v2		domains	YP_024608.1_merizo_v2_01	membrane_glycoprotein	entry_adhesion	bfvd	remote	0.5817	1	21.1	2.788E-19	V9QL85 Envelope glycoprotein H
+YP_024605.1	ORF64	fulllength	YP_024605.1	nucleotidyltransferase	dna_sensing	bfvd	remote	0.579	1	13.4	1.389E-04	A0A0F6SIV9 2'-5' RNA ligase
+YP_024586.1	ORF42	fulllength	YP_024586.1	bir_iap_like	apoptosis	bfvd	remote	0.5731	1	23.1	8.710E-09	A0A2S1XBE3 IAP-3
+YP_024663.1	ORF121	fulllength	YP_024663.1	ring_e3_ligase	ubiquitin	bfvd	self	0.5362	1	100	8.953E-17	I2E7F8 RING finger protein
+YP_024606.1	ORF66	fulllength	YP_024606.1	polymerase_fold		bfvd	remote	0.4946	1	10.1	6.064E-04	M1HS86 DNA primase
+YP_024550.1_merizo_v2		domains	YP_024550.1_merizo_v2_01	polymerase_fold		bfvd	self	0.4861	1	100	1.310E-07	A0A077H4N7 DNA polymerase I conserved domain protein
+YP_024597.1	ORF54	fulllength	YP_024597.1	membrane_glycoprotein	entry_adhesion	bfvd	self	0.4794	1	100	5.435E-101	V9QL85 Envelope glycoprotein H
+YP_024659.1_merizo_v2		domains	YP_024659.1_merizo_v2_03	ring_e3_ligase	ubiquitin	bfvd	self	0.455	1	100	1.103E-15	Q6R796 Putative RING finger protein ORF117
+YP_024636.1	ORF97	fulllength	YP_024636.1	ring_e3_ligase	ubiquitin	bfvd	self	0.4518	1	99.4	1.401E-25	V9QMY1 RING-type domain-containing protein
+YP_024635.1	ORF96	fulllength	YP_024635.1	bir_iap_like	apoptosis	bfvd	remote	0.4457	1	22.5	1.570E-04	A0A1S5YDA9 Putative inhibitor of apoptosis
+YP_024660.1_merizo_v2		domains	YP_024660.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	self	0.4444	1	100	1.280E-14	Q6R797 Putative RING finger protein ORF118
+YP_024550.1	ORF4	fulllength	YP_024550.1	polymerase_fold		bfvd	self	0.4423	1	99	1.762E-08	W0FY47 DNA polymerase I conserved domain protein
+YP_024608.1	ORF68	fulllength	YP_024608.1	membrane_glycoprotein	entry_adhesion	bfvd	remote	0.4422	1	23	2.779E-33	V9QL85 Envelope glycoprotein H
+YP_024582.1_merizo_v2		domains	YP_024582.1_merizo_v2_01	ring_e3_ligase	ubiquitin	bfvd	self	0.4364	1	98.5	4.584E-06	V9QMW7 RING-type domain-containing protein
+YP_024554.1_merizo_v2		domains	YP_024554.1_merizo_v2_02	ring_e3_ligase	ubiquitin	bfvd	self	0.4152	1	98.8	2.153E-21	V9QMD8 RING-type domain-containing protein

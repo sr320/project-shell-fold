@@ -220,8 +220,8 @@
 
   <section aria-labelledby="h-foldseek">
     <h2 id="h-foldseek">Fold-family calls</h2>
-    <p class="lede">What each viral protein's structure matches, across PDB, AFDB50, BFVD and
-      CATH50. BFVD is the one that matters most: it is the viral fold database, and a
+    <p class="lede">What each viral protein's structure matches, across BFVD, PDB and
+      CATH50 (AFDB50 was not fetched). BFVD is the one that matters most: it is the viral fold database, and a
       malacoherpesvirus protein with no sequence relative anywhere may still land on a
       herpesvirus fold. These calls are what make the fold-matched co-folding arm possible.</p>
     <div id="foldseek"></div>
@@ -451,7 +451,7 @@
   $("foldseek").innerHTML = !K
     ? `<div class="card pending">No fold-family calls yet. They appear once phase 2 writes <code>results/phase2_foldseek/viral_fold_calls.tsv</code>. Until then the fold-matched arm cannot be designed, and the campaign has only the axis-matched arm.</div>`
     : `<div class="charts"><div class="card chart"><h3>Fold families called</h3>` +
-      `<p class="sub">${fmt(K.viral_proteins_called)} of ${fmt(t.viral_proteins)} viral proteins got a call.</p>` +
+      `<p class="sub">${fmt(K.viral_proteins_called)} of ${fmt(t.viral_proteins)} viral proteins got a call.${K.remote_matches === undefined ? "" : ` <strong>${fmt(K.remote_matches)}</strong> of ${fmt(K.remote_matches + K.self_matches)} calls are remote matches, over ${fmt(K.remote_proteins)} proteins. The other ${fmt(K.self_matches)} are near-identical hits to OsHV-1&rsquo;s own UniProt entries in BFVD: annotation transfer, not structural inference.`}</p>` +
       `<svg viewBox="0 0 560 ${K.families.length * 36 + 8}" role="img" aria-label="Fold families">` +
       K.families.map((c, i) => {
         const maxC = Math.max(...K.families.map((x) => x.n)) || 1;

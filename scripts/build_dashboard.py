@@ -148,6 +148,11 @@ def build_downstream(gannet_base, env):
     if rows:
         fams = Counter(r.get("fold_family", "") or "unassigned" for r in rows)
         dbs = Counter(r.get("source_db", "") for r in rows if r.get("source_db"))
+        # BFVD contains OsHV-1's own UniProt entries, so some "calls" are the
+        # protein matching itself at ~100% identity. Those are annotation
+        # transfer, not remote structural homology: report them apart.
+        remote = [r for r in rows if r.get("evidence") == "remote"]
+        rem_fams = Counter(r.get("fold_family", "") or "unassigned" for r in remote)
         out["foldseek"] = {
             "where": where,
             # A protein can be called twice: once full-length and once through a
@@ -156,6 +161,11 @@ def build_downstream(gannet_base, env):
             "viral_proteins_called": len({
                 (r.get("protein_id") or "").split("_merizo")[0] for r in rows}),
             "families": [{"label": k, "n": v} for k, v in fams.most_common()],
+            "self_matches": len(rows) - len(remote),
+            "remote_matches": len(remote),
+            "remote_proteins": len({
+                (r.get("protein_id") or "").split("_merizo")[0] for r in remote}),
+            "remote_families": [{"label": k, "n": v} for k, v in rem_fams.most_common()],
             "by_db": [{"label": k, "n": v} for k, v in dbs.most_common()],
             "top": [{
                 "protein_id": r.get("protein_id", ""), "orf": r.get("orf", ""),
