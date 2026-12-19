@@ -21,6 +21,10 @@
 # the help text) and then dies with "MMseqs2 was compiled without CUDA support".
 # With ~110 queries CPU is ample; GPU search is for large query sets, not ours.
 # Searching the raw databases, not the _pad copies, which exist only for --gpu.
+# --db-load-mode 1 reads the database into RAM instead of mmapping it. Under
+# the default mmap, structurealign over BFVD sat at 1.4% CPU taking ~4,100
+# major page faults a minute -- it was waiting on the filesystem, not working.
+# These nodes have ~850 GB free, against 26 GB of databases.
 #
 # BFVD is the one that matters. It is the viral fold database, and a malacoherpes-
 # virus protein with no sequence relative anywhere may still land on a herpesvirus
@@ -153,6 +157,7 @@ for UNIT in fulllength domains; do
         "${HIT}.part" \
         "${TMPDIR}/p2/tmp_${UNIT}_${DB}" \
         --threads "${SLURM_CPUS_PER_TASK:-8}" \
+        --db-load-mode 1 \
         --format-output "query,target,fident,alnlen,evalue,bits,qcov,tcov,alntmscore,prob,theader"
     mv -f "${HIT}.part" "${HIT}"
   done
