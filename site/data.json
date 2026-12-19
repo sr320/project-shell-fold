@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-19T03:10:15+00:00",
- "commit": "3486908",
- "commit_date": "2026-12-18T19:04:19-08:00",
+ "generated_at": "2026-12-19T03:47:22+00:00",
+ "commit": "3594ab3",
+ "commit_date": "2026-12-18T19:39:58-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -21,10 +21,10 @@
   "boltz_version": "2.2.1",
   "preemptible": true,
   "array_tasks": 32,
-  "gpu_hours_planned": 178.8,
-  "wall_hours_estimate": 5.6,
-  "unique_chains": 774,
-  "msa_hours_estimate": 19,
+  "gpu_hours_planned": 228.1,
+  "wall_hours_estimate": 7.1,
+  "unique_chains": 1059,
+  "msa_hours_estimate": 26,
   "call_ipsae_min": 0.7,
   "call_ifplddt_min": 78.0,
   "cofold_max_tokens": 1400,
@@ -57,15 +57,15 @@
    "id": "3",
    "title": "Pair design and bundle",
    "status": "in_progress",
-   "summary": "2,518 pairs designed over 6 arms, about 179 GPU-hours. The fold-matched arm is still empty: the design has to be re-run now that phase 2 is done.",
-   "note": "scripts/02_pair_design.py sizes 6 arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 2,518 seed-1 pairs, 179 A40-hours, about 5.6 h wall across 32 array tasks, of which the 16 positive-control pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign directory. The fold-matched arm F1 holds 0 pairs: this design was sized before phase 2 finished, and has to be re-run now that the fold-family calls F1 depends on exist. Until then the control arms are about half the campaign; they settle near 31% once F1 is filled."
+   "summary": "3,962 pairs designed over 6 arms, about 228 GPU-hours. The fold-matched arm holds 1,500 of them; controls are 32%.",
+   "note": "scripts/02_pair_design.py sizes 6 arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 3,962 seed-1 pairs, 228 A40-hours, about 7.1 h wall across 32 array tasks, of which the 16 positive-control pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign directory. The fold-matched arm F1 holds 1,500 pairs, drawn from every viral protein or Merizo domain whose phase 2 fold-family call maps to a host axis, and the control arms are 32% of the campaign. The design was re-run on 2026-12-18 after phase 2; the campaign directory still holds the earlier one and has to be rebuilt from it."
   },
   {
    "id": "4",
    "title": "MSAs, off-cluster",
    "status": "not_started",
-   "summary": "Alignments for 774 unique chains, built on a laptop: about 19 hours, and the slowest step in the project.",
-   "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 774 unique chains at roughly 30 min per 20-chain batch is about 19 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides."
+   "summary": "Alignments for 1,059 unique chains, built on a laptop: about 26 hours, and the slowest step in the project.",
+   "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 1,059 unique chains at roughly 30 min per 20-chain batch is about 26 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides."
   },
   {
    "id": "5",
@@ -1265,41 +1265,41 @@
     "arm": "F1",
     "label": "Fold-matched",
     "definition": "viral x host panel, fold-family matched from phase 2",
-    "pairs": 0,
-    "gpu_hours": 0.0,
-    "mean_tokens": 0.0
+    "pairs": 1500,
+    "gpu_hours": 79.45,
+    "mean_tokens": 636.0
    },
    {
     "arm": "F2",
     "label": "Axis-matched",
     "definition": "viral x host panel, axis-matched but not fold-matched",
     "pairs": 1200,
-    "gpu_hours": 84.74,
-    "mean_tokens": 781.0
+    "gpu_hours": 67.37,
+    "mean_tokens": 655.0
    },
    {
     "arm": "R1",
     "label": "Random grid",
     "definition": "grid: 48 viral chains x 16 background host genes",
-    "pairs": 702,
-    "gpu_hours": 51.59,
-    "mean_tokens": 811.0
+    "pairs": 646,
+    "gpu_hours": 47.5,
+    "mean_tokens": 809.0
    },
    {
     "arm": "R2",
     "label": "Random panel sample",
     "definition": "random sample of all viral x panel pairs",
     "pairs": 300,
-    "gpu_hours": 20.77,
-    "mean_tokens": 767.0
+    "gpu_hours": 16.82,
+    "mean_tokens": 657.0
    },
    {
     "arm": "C",
     "label": "Shuffled control",
     "definition": "shuffled viral chain against a panel partner",
     "pairs": 300,
-    "gpu_hours": 21.0,
-    "mean_tokens": 774.0
+    "gpu_hours": 16.29,
+    "mean_tokens": 635.0
    },
    {
     "arm": "P",
@@ -1310,8 +1310,8 @@
     "mean_tokens": 480.0
    }
   ],
-  "total_pairs": 2518,
-  "total_gpu_hours": 178.8,
+  "total_pairs": 3962,
+  "total_gpu_hours": 228.1,
   "measured": false
  },
  "campaign": null,

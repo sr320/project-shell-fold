@@ -77,18 +77,18 @@ phases:
     status: in_progress
     summary: >-
       {total_pairs} pairs designed over {arm_count} arms, about {gpu_hours} GPU-hours.
-      The fold-matched arm is still empty: the design has to be re-run now that phase 2
-      is done.
+      The fold-matched arm holds {f1_pairs} of them; controls are {control_pct}%.
     note: >-
       scripts/02_pair_design.py sizes {arm_count} arms against an A40 runtime prior and reports
       wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming
       on Tillicum is gone. Current design: {total_pairs} seed-1 pairs, {gpu_hours} A40-hours, about {wall_hours} h
       wall across {array_tasks} array tasks, of which the {positive_control_pairs} positive-control
       pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign
-      directory. The fold-matched arm F1 holds {f1_pairs} pairs: this design was sized before
-      phase 2 finished, and has to be re-run now that the fold-family calls F1 depends on
-      exist. Until then the control arms are about half the campaign; they settle near 31%
-      once F1 is filled.
+      directory. The fold-matched arm F1 holds {f1_pairs} pairs, drawn from every viral
+      protein or Merizo domain whose phase 2 fold-family call maps to a host axis, and the
+      control arms are {control_pct}% of the campaign. The design was re-run on 2026-12-18
+      after phase 2; the campaign directory still holds the earlier one and has to be
+      rebuilt from it.
   - id: "4"
     title: MSAs, off-cluster
     status: not_started

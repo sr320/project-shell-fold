@@ -407,6 +407,10 @@ def main():
         "array_tasks": tasks,
         "f1_pairs": arms.get("F1", {}).get("pairs"),
         "positive_control_pairs": arms.get("P", {}).get("pairs"),
+        "control_pct": (round(100 * sum(arms[k]["pairs"] for k in ("R1", "R2", "C", "P")
+                                        if k in arms)
+                              / max(1, sum(x["pairs"] for x in arms.values())))
+                        if arms else None),
         "unique_chains": len(chain_rows) or None,
         "msa_hours": msa_hours or None,
     }
