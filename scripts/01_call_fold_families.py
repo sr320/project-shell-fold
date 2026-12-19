@@ -144,6 +144,15 @@ def main():
                         "fident": num(r.get("fident")) * 100,
                         "evalue": r.get("evalue", ""),
                         "target_header": (r.get("theader") or "")[:160],
+                        # BFVD is built from UniProt viral proteins and CONTAINS
+                        # OsHV-1 itself, under accessions like Q6R797 "Putative
+                        # RING finger protein ORF118" -- which is our own ORF118.
+                        # Those hits come back near 100% identical. They are
+                        # annotation transfer by sequence, not the remote
+                        # structural homology this phase exists to find, so they
+                        # are labelled rather than counted as discoveries.
+                        "evidence": ("self" if num(r.get("fident")) * 100 >= 95
+                                     else "remote"),
                         "score": score,
                     }
 
@@ -152,7 +161,8 @@ def main():
 
     rows = sorted(best.values(), key=lambda r: -r["score"])
     cols = ["protein_id", "orf", "unit", "query", "fold_family", "maps_to_axis",
-            "source_db", "alntmscore", "prob", "fident", "evalue", "target_header"]
+            "source_db", "evidence", "alntmscore", "prob", "fident", "evalue",
+            "target_header"]
     with open(P2 / "viral_fold_calls.tsv", "w") as fh:
         fh.write("\t".join(cols) + "\n")
         for r in rows:
@@ -161,8 +171,14 @@ def main():
 
     mapped = sum(1 for r in rows if r["maps_to_axis"])
     bfvd = sum(1 for r in rows if r["source_db"] == "bfvd")
-    print(f"wrote viral_fold_calls.tsv: {len(rows)} of 116 viral proteins got a call, "
-          f"{mapped} of them map to a host axis ({bfvd} from BFVD)")
+    # A protein can be called twice, full-length and through a Merizo domain whose
+    # id carries a "_merizo_v2..." suffix, so rows are calls and not proteins.
+    prots = {r["protein_id"].split("_merizo")[0] for r in rows}
+    remote = sum(1 for r in rows if r["evidence"] == "remote")
+    print(f"wrote viral_fold_calls.tsv: {len(rows)} calls over {len(prots)} of 116 "
+          f"viral proteins, {mapped} mapping to a host axis ({bfvd} from BFVD). "
+          f"{remote} are remote matches; {len(rows) - remote} are near-identical "
+          f"self-hits to OsHV-1's own UniProt entries.")
     if mapped == 0:
         print("  no call maps to a host axis: the fold-matched arm cannot be built and "
               "phase 4 will run with the axis-matched arm alone.")

@@ -150,7 +150,11 @@ def build_downstream(gannet_base, env):
         dbs = Counter(r.get("source_db", "") for r in rows if r.get("source_db"))
         out["foldseek"] = {
             "where": where,
-            "viral_proteins_called": len({r.get("protein_id") for r in rows}),
+            # A protein can be called twice: once full-length and once through a
+            # Merizo domain, whose id carries a "_merizo_v2..." suffix. Counting
+            # raw ids reports 45 proteins where there are 25.
+            "viral_proteins_called": len({
+                (r.get("protein_id") or "").split("_merizo")[0] for r in rows}),
             "families": [{"label": k, "n": v} for k, v in fams.most_common()],
             "by_db": [{"label": k, "n": v} for k, v in dbs.most_common()],
             "top": [{
