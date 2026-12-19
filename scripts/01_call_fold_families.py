@@ -49,6 +49,13 @@ DB_WEIGHT = {"bfvd": 1.25, "pdb": 1.0, "afdb50": 0.95, "cath50": 0.9}
 FAMILIES = [
     ("capsid_fold",            r"capsid|major capsid|portal|HK97|triplex|assemblin|maturation protease", ""),
     ("polymerase_fold",        r"polymerase|primase|terminase|helicase-primase|DNA helicase",            ""),
+    # Added 2026-12-19. YP_024594.1 matches a ribonucleotide reductase large
+    # subunit at TM 0.985, and a genuine remote homolog at 41.7% identity and
+    # TM 0.908, and was getting no call at all because nothing here matched one.
+    # Like the other core-replication folds above it maps to no host axis, so it
+    # adds annotation rather than fold-matched pairs. Sits after polymerase_fold
+    # and before nuclease: "ribonucleoSIDE" must not be mistaken for a nuclease.
+    ("ribonucleotide_reductase", r"ribonucleotide reductase|ribonucleoside.{0,3}diphosphate reductase|\bRNR\b", ""),
     ("nuclease",               r"nuclease|exonuclease|endonuclease",                                     ""),
     ("ring_e3_ligase",         r"\bRING\b|E3 ubiquitin|U-box|\bTRIM\b",                                  "ubiquitin"),
     ("deubiquitinase",         r"deubiquitinase|ubiquitin.{0,12}hydrolase|\bUSP\d|\bOTU\b",              "ubiquitin"),
