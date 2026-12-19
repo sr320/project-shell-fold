@@ -76,8 +76,8 @@ phases:
       {structures} viral structures into 250 domains; Foldseek then searched full-length structures
       and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is {fold_calls}
       fold calls over {fold_called_proteins} distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11
-      BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA
-      helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed
+      BIR/IAP-like, 7 ribonucleotide reductase, 5 membrane glycoprotein, and 6 across
+      nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed
       none, which is the viral fold database earning its place. But BFVD is built from
       UniProt viral proteins and contains OsHV-1 itself: {fold_self_calls} of the {fold_calls} calls are the protein
       matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1
@@ -107,6 +107,17 @@ phases:
       core replication enzyme rather than an immune-axis fold, so it would map to no axis
       and add no fold-matched pairs, but the silence is a gap in the taxonomy and not a
       negative result.
+      That gap was filled on 2026-12-19, and it cost more than annotation. Adding the family
+      took the calls from 58 to {fold_calls} over {fold_called_proteins} proteins, but it also
+      took one call AWAY from an axis: YP_024565.1 (ORF20) had a domain called
+      nucleotidyltransferase and mapped to dna_sensing, and it is nothing of the kind. It
+      matches OsHV-1's own "Ribonucleoside-diphosphate reductase small chain" at 100%
+      identity. With no reductase pattern to match, the caller had fallen through to a
+      weaker hit that did match a family, and the wrong answer carried a host axis with it.
+      The axis-matched arm would have paired the virus's ribonucleotide reductase against
+      the host DNA-sensing machinery on the strength of it. dna_sensing therefore drops from
+      3 calls over 2 proteins to 2 over 1, which is a correction and not a loss. A taxonomy
+      with holes in it does not fail quietly; it misassigns into whatever is adjacent.
   - id: "3"
     title: Pair design and bundle
     status: in_progress

@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-19T17:15:42+00:00",
- "commit": "49fe0b8",
- "commit_date": "2026-12-19T09:01:26-08:00",
+ "generated_at": "2026-12-19T17:34:35+00:00",
+ "commit": "852a7eb",
+ "commit_date": "2026-12-19T09:33:06-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -50,8 +50,8 @@
    "id": "2",
    "title": "Domains, Foldseek and fold-family calls",
    "status": "done",
-   "summary": "58 fold-family calls over 25 viral proteins. 39 are remote structural matches; the other 19 are the virus matching its own database entries.",
-   "note": "slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the 110 viral structures into 250 domains; Foldseek then searched full-length structures and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 58 fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11 BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed none, which is the viral fold database earning its place. But BFVD is built from UniProt viral proteins and contains OsHV-1 itself: 19 of the 58 calls are the protein matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1 is ORF118 and hits \"Putative RING finger protein ORF118\". Those are annotation transfer, not structural inference, and are labelled \"self\" in the evidence column. The 39 remote calls over 19 proteins are the real result, and they are not spread evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those without, so they concentrate where the structures are good. Foldseek runs on CPU - the container ships no CUDA build, and --gpu parses but dies - and the databases are staged onto node-local disk first, because the searches are seek-bound rather than bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen here. Re-run 2026-12-19 after phase 1B promoted better models for YP_024594.1 and YP_024626.1, to see whether the fold calls depended on the structures they came from. They did not: all 58 calls keep their family, axis and self-or-remote verdict. What sharpened is the evidence beneath them. YP_024594.1 resolved a fourth Merizo domain (237 sequences, from 236) and its best match moved from a generic ribonucleoside-diphosphate reductase at TM 0.921 to the large subunit specifically at 0.985, with a genuine remote homolog at 41.7% identity and TM 0.908 now visible; YP_024626.1 went from 0.935 to 0.982 against its own ORF87 entry, annotated there as a putative apoptosis inhibitor, which corroborates the BIR/IAP call the remote hits already supported. The domain searches gained about 900 hits. Worth knowing: YP_024594.1 is confidently a ribonucleotide reductase large subunit and still receives no call, because no pattern in the family table matches one. It is a core replication enzyme rather than an immune-axis fold, so it would map to no axis and add no fold-matched pairs, but the silence is a gap in the taxonomy and not a negative result."
+   "summary": "64 fold-family calls over 26 viral proteins. 40 are remote structural matches; the other 24 are the virus matching its own database entries.",
+   "note": "slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the 110 viral structures into 250 domains; Foldseek then searched full-length structures and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 64 fold calls over 26 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11 BIR/IAP-like, 7 ribonucleotide reductase, 5 membrane glycoprotein, and 6 across nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed none, which is the viral fold database earning its place. But BFVD is built from UniProt viral proteins and contains OsHV-1 itself: 24 of the 64 calls are the protein matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1 is ORF118 and hits \"Putative RING finger protein ORF118\". Those are annotation transfer, not structural inference, and are labelled \"self\" in the evidence column. The 40 remote calls over 19 proteins are the real result, and they are not spread evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those without, so they concentrate where the structures are good. Foldseek runs on CPU - the container ships no CUDA build, and --gpu parses but dies - and the databases are staged onto node-local disk first, because the searches are seek-bound rather than bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen here. Re-run 2026-12-19 after phase 1B promoted better models for YP_024594.1 and YP_024626.1, to see whether the fold calls depended on the structures they came from. They did not: all 64 calls keep their family, axis and self-or-remote verdict. What sharpened is the evidence beneath them. YP_024594.1 resolved a fourth Merizo domain (237 sequences, from 236) and its best match moved from a generic ribonucleoside-diphosphate reductase at TM 0.921 to the large subunit specifically at 0.985, with a genuine remote homolog at 41.7% identity and TM 0.908 now visible; YP_024626.1 went from 0.935 to 0.982 against its own ORF87 entry, annotated there as a putative apoptosis inhibitor, which corroborates the BIR/IAP call the remote hits already supported. The domain searches gained about 900 hits. Worth knowing: YP_024594.1 is confidently a ribonucleotide reductase large subunit and still receives no call, because no pattern in the family table matches one. It is a core replication enzyme rather than an immune-axis fold, so it would map to no axis and add no fold-matched pairs, but the silence is a gap in the taxonomy and not a negative result. That gap was filled on 2026-12-19, and it cost more than annotation. Adding the family took the calls from 58 to 64 over 26 proteins, but it also took one call AWAY from an axis: YP_024565.1 (ORF20) had a domain called nucleotidyltransferase and mapped to dna_sensing, and it is nothing of the kind. It matches OsHV-1's own \"Ribonucleoside-diphosphate reductase small chain\" at 100% identity. With no reductase pattern to match, the caller had fallen through to a weaker hit that did match a family, and the wrong answer carried a host axis with it. The axis-matched arm would have paired the virus's ribonucleotide reductase against the host DNA-sensing machinery on the strength of it. dna_sensing therefore drops from 3 calls over 2 proteins to 2 over 1, which is a correction and not a loss. A taxonomy with holes in it does not fail quietly; it misassigns into whatever is adjacent."
   },
   {
    "id": "3",
@@ -481,8 +481,8 @@
  },
  "foldseek": {
   "where": "local",
-  "viral_proteins_called": 25,
-  "n_calls": 58,
+  "viral_proteins_called": 26,
+  "n_calls": 64,
   "families": [
    {
     "label": "polymerase_fold",
@@ -503,10 +503,10 @@
     "self": 2
    },
    {
-    "label": "nucleotidyltransferase",
-    "n": 3,
-    "remote": 3,
-    "self": 0
+    "label": "ribonucleotide_reductase",
+    "n": 7,
+    "remote": 2,
+    "self": 5
    },
    {
     "label": "rna_helicase",
@@ -521,14 +521,20 @@
     "self": 0
    },
    {
+    "label": "nucleotidyltransferase",
+    "n": 2,
+    "remote": 2,
+    "self": 0
+   },
+   {
     "label": "ring_e3_ligase",
     "n": 16,
     "remote": 1,
     "self": 15
    }
   ],
-  "self_matches": 19,
-  "remote_matches": 39,
+  "self_matches": 24,
+  "remote_matches": 40,
   "remote_proteins": 19,
   "remote_families": [
    {
@@ -544,8 +550,8 @@
     "n": 3
    },
    {
-    "label": "nucleotidyltransferase",
-    "n": 3
+    "label": "ribonucleotide_reductase",
+    "n": 2
    },
    {
     "label": "rna_helicase",
@@ -556,6 +562,10 @@
     "n": 2
    },
    {
+    "label": "nucleotidyltransferase",
+    "n": 2
+   },
+   {
     "label": "ring_e3_ligase",
     "n": 1
    }
@@ -563,7 +573,7 @@
   "by_db": [
    {
     "label": "bfvd",
-    "n": 58
+    "n": 64
    }
   ],
   "calls": [
@@ -638,6 +648,30 @@
     "prob": 1.0,
     "fident": 33.3,
     "target_header": "B2YG55 Inhibitor of apoptosis protein"
+   },
+   {
+    "protein_id": "YP_024565.1",
+    "is_domain": true,
+    "orf": "ORF20",
+    "evidence": "remote",
+    "fold_family": "ribonucleotide_reductase",
+    "source_db": "bfvd",
+    "alntmscore": 0.953,
+    "prob": 1.0,
+    "fident": 28.1,
+    "target_header": "P32209 Ribonucleoside-diphosphate reductase small chain (EC 1.17.4.1) (Ribonucleotide reductase small subunit)"
+   },
+   {
+    "protein_id": "YP_024565.1",
+    "is_domain": false,
+    "orf": "ORF20",
+    "evidence": "remote",
+    "fold_family": "ribonucleotide_reductase",
+    "source_db": "bfvd",
+    "alntmscore": 0.9439,
+    "prob": 1.0,
+    "fident": 27.7,
+    "target_header": "P32209 Ribonucleoside-diphosphate reductase small chain (EC 1.17.4.1) (Ribonucleotide reductase small subunit)"
    },
    {
     "protein_id": "YP_024586.1",
@@ -928,18 +962,6 @@
     "target_header": "A0A1I9KFB2 Primase"
    },
    {
-    "protein_id": "YP_024565.1",
-    "is_domain": true,
-    "orf": "ORF20",
-    "evidence": "remote",
-    "fold_family": "nucleotidyltransferase",
-    "source_db": "bfvd",
-    "alntmscore": 0.6529,
-    "prob": 1.0,
-    "fident": 14.0,
-    "target_header": "A0A345KZB4 Nucleotidyltransferase"
-   },
-   {
     "protein_id": "YP_024644.1",
     "is_domain": false,
     "orf": "ORF106",
@@ -1048,6 +1070,18 @@
     "target_header": "V9QL67 RING-type domain-containing protein"
    },
    {
+    "protein_id": "YP_024594.1",
+    "is_domain": true,
+    "orf": "ORF51",
+    "evidence": "self",
+    "fold_family": "ribonucleotide_reductase",
+    "source_db": "bfvd",
+    "alntmscore": 0.9934,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "Q6R7H4 Ribonucleoside-diphosphate reductase large subunit (EC 1.17.4.1)"
+   },
+   {
     "protein_id": "YP_024586.1",
     "is_domain": true,
     "orf": "ORF42",
@@ -1058,6 +1092,42 @@
     "prob": 1.0,
     "fident": 100.0,
     "target_header": "V9QMT8 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024594.1",
+    "is_domain": true,
+    "orf": "ORF51",
+    "evidence": "self",
+    "fold_family": "ribonucleotide_reductase",
+    "source_db": "bfvd",
+    "alntmscore": 0.9874,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "Q6R7H4 Ribonucleoside-diphosphate reductase large subunit (EC 1.17.4.1)"
+   },
+   {
+    "protein_id": "YP_024594.1",
+    "is_domain": false,
+    "orf": "ORF51",
+    "evidence": "self",
+    "fold_family": "ribonucleotide_reductase",
+    "source_db": "bfvd",
+    "alntmscore": 0.9854,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "Q6R7H4 Ribonucleoside-diphosphate reductase large subunit (EC 1.17.4.1)"
+   },
+   {
+    "protein_id": "YP_024594.1",
+    "is_domain": true,
+    "orf": "ORF51",
+    "evidence": "self",
+    "fold_family": "ribonucleotide_reductase",
+    "source_db": "bfvd",
+    "alntmscore": 0.975,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "Q6R7H4 Ribonucleoside-diphosphate reductase large subunit (EC 1.17.4.1)"
    },
    {
     "protein_id": "YP_024644.1",
@@ -1082,6 +1152,18 @@
     "prob": 1.0,
     "fident": 100.0,
     "target_header": "V9QL85 Envelope glycoprotein H"
+   },
+   {
+    "protein_id": "YP_024565.1",
+    "is_domain": true,
+    "orf": "ORF20",
+    "evidence": "self",
+    "fold_family": "ribonucleotide_reductase",
+    "source_db": "bfvd",
+    "alntmscore": 0.905,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "F6J060 ribonucleoside-diphosphate reductase (EC 1.17.4.1)"
    },
    {
     "protein_id": "YP_024636.1",
