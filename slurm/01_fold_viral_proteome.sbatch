@@ -78,44 +78,75 @@ else
       --max-len "${ESMFOLD_MAX_LEN}"
 fi
 
-LOW="${GS_PROJECT}/results/phase1_fold/low_plddt.faa"
-AF2_DIR="${GS_PROJECT}/results/phase1_fold/af2"
-AF2_DONE="${AF2_DIR}/.done"
-if [[ -s "${LOW}" && ! -f "${AF2_DONE}" ]]; then
-  echo "[1B] AF2 rescue on $(grep -c '^>' "${LOW}") low-confidence / >${ESMFOLD_MAX_LEN} aa models"
-  mkdir -p "${AF2_DIR}"
-  # ckpt compute nodes have no outbound network. Use pre-computed MSAs if present in
-  # results/phase1_fold/af2_msas/, otherwise fall back to single_sequence mode.
-  AF2_INPUT="${LOW}"
-  MSA_FLAG="--msa-mode single_sequence"
-  if [[ -d "${GS_PROJECT}/results/phase1_fold/af2_msas" ]] && compgen -G "${GS_PROJECT}/results/phase1_fold/af2_msas/*.a3m" > /dev/null; then
-    AF2_INPUT="${GS_PROJECT}/results/phase1_fold/af2_msas"
-    MSA_FLAG=""
-  fi
+# -----------------------------------------------------------------------------
+# [1B] AF2 re-fold -- MSA-backed only.
+#
+# This step was designed to rescue every monomer under the pLDDT cutoff. The
+# alignments killed that premise. Of 111 OsHV-1 proteins, 99 have fewer than ten
+# homologs covering 70% of their length and 14 have nothing but themselves:
+# ColabFoldDB holds no malacoherpesvirus diversity, and the only relatives on
+# offer are other OsHV-1 isolates at ~99% identity, which carry no covariation.
+# Re-folding the rest is single-sequence AF2, measured on 61 of these proteins as
+# a coin flip that loses on the median (39.0 vs 42.7) and wrecks the best models
+# (YP_024600.1 73.5 -> 40.2).
+#
+# So 1B runs only where a real alignment exists. scripts/select_af2_msas.py
+# curates af2_msas/ from the campaign MSAs; an empty directory means there is
+# nothing worth re-folding and this step is a deliberate no-op. Output goes to
+# af2_msa/, kept apart from the superseded single-sequence run in af2/ so that
+# promote_af2.py can never reach back into it.
+#
+# AF2_SINGLE_SEQ_RESCUE=1 restores the old behaviour. The measurement above is
+# the reason it is off.
+# -----------------------------------------------------------------------------
+AF2_MSA_DIR="${GS_PROJECT}/results/phase1_fold/af2_msas"
+AF2_OUT="${GS_PROJECT}/results/phase1_fold/af2_msa"
+AF2_DONE="${AF2_OUT}/.done"
+: "${AF2_SINGLE_SEQ_RESCUE:=0}"
+
+if [[ -f "${AF2_DONE}" ]]; then
+  echo "[1B] skip: MSA-backed AF2 already completed and promoted"
+elif compgen -G "${AF2_MSA_DIR}/*.a3m" > /dev/null; then
+  _n=$(ls -1 "${AF2_MSA_DIR}"/*.a3m | wc -l)
+  echo "[1B] MSA-backed AF2 on ${_n} protein(s) with a real alignment"
+  mkdir -p "${AF2_OUT}"
   apptainer exec --nv \
     --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
     "${GS_PROJECT}/containers/colabfold.sif" \
-    colabfold_batch --data "${COLABFOLD_CACHE}" --num-models 3 --num-recycle 3 \
-      ${MSA_FLAG} "${AF2_INPUT}" "${AF2_DIR}"
+    colabfold_batch --data "${COLABFOLD_CACHE}" --num-models 5 --num-recycle 12 \
+      "${AF2_MSA_DIR}" "${AF2_OUT}"
 
-  # Promote rank_001 AF2 rescued PDBs into pdbs/ so Phase 2 Foldseek/Merizo uses them.
-  # Promote ONLY where AF2 actually beats ESMFold. Measured on 61 OsHV-1 proteins,
-  # single-sequence AF2 was a coin flip (better in 26/61) and net negative on the
-  # median (39.0 vs 42.7), and it degraded the best models badly -- YP_024600.1
-  # 73.5 -> 40.2. Unconditional promotion silently destroys the structures the
-  # campaign most depends on, so each swap must earn itself.
+  # Promote ONLY where AF2 actually beats ESMFold. A co-fold is no better than
+  # its monomers, so each swap has to earn itself; the superseded model is moved
+  # aside rather than deleted, and every decision lands in the promotion log.
   mkdir -p "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low"
   "${STRUCT_ENV}/bin/python" -I "${GS_PROJECT}/scripts/promote_af2.py" \
-      --af2-dir "${AF2_DIR}" \
+      --af2-dir "${AF2_OUT}" \
       --pdb-dir "${GS_PROJECT}/results/phase1_fold/pdbs" \
       --superseded-dir "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low" \
       --summary-tsv "${GS_PROJECT}/results/phase1_fold/viral_plddt.tsv" \
       --promotion-log "${GS_PROJECT}/results/phase1_fold/af2_promotion.tsv"
   touch "${AF2_DONE}"
-elif [[ -f "${AF2_DONE}" ]]; then
-  echo "[1B] skip: AF2 rescue already completed and promoted into pdbs/"
+elif [[ "${AF2_SINGLE_SEQ_RESCUE}" == "1" ]]; then
+  LOW="${GS_PROJECT}/results/phase1_fold/low_plddt.faa"
+  echo "[1B] single-sequence AF2 on $(grep -c '^>' "${LOW}") models (measured net-negative; enabled by hand)"
+  mkdir -p "${AF2_OUT}"
+  apptainer exec --nv \
+    --bind "${GS_PROJECT}:${GS_PROJECT},${GS_SCRUBBED}:${GS_SCRUBBED}" \
+    "${GS_PROJECT}/containers/colabfold.sif" \
+    colabfold_batch --data "${COLABFOLD_CACHE}" --num-models 3 --num-recycle 3 \
+      --msa-mode single_sequence "${LOW}" "${AF2_OUT}"
+  mkdir -p "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low"
+  "${STRUCT_ENV}/bin/python" -I "${GS_PROJECT}/scripts/promote_af2.py" \
+      --af2-dir "${AF2_OUT}" \
+      --pdb-dir "${GS_PROJECT}/results/phase1_fold/pdbs" \
+      --superseded-dir "${GS_PROJECT}/results/phase1_fold/pdbs_esmfold_low" \
+      --summary-tsv "${GS_PROJECT}/results/phase1_fold/viral_plddt.tsv" \
+      --promotion-log "${GS_PROJECT}/results/phase1_fold/af2_promotion.tsv"
+  touch "${AF2_DONE}"
 else
-  echo "[1B] nothing under the pLDDT ${ESMFOLD_PLDDT_CUTOFF} cutoff"
+  echo "[1B] nothing to re-fold: no curated alignments in ${AF2_MSA_DIR}"
+  echo "[1B] run scripts/select_af2_msas.py to populate it"
 fi
 
 echo "[1] done: $(find "${GS_PROJECT}/results/phase1_fold/pdbs" -name '*.pdb' | wc -l) structures"
