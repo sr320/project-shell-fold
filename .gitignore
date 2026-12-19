@@ -10,6 +10,19 @@ __pycache__/
 *.pyc
 .DS_Store
 
+# Built on the cluster, never committed: ~52 GB of binaries and caches that the
+# checkout at /gscratch/srlab/<user>/project-shell-fold accumulates. They are all
+# reproducible from scripts in this repo -- build_containers.sh, build_conda_envs.sh,
+# fetch_foldseek_dbs.sh -- and listing them here keeps a stray `git add -A` on klone
+# from trying to commit a 26 GB structural database.
+conda/
+containers/*.sif
+foldseek_dbs/
+hf_cache/
+colabfold_cache/
+tools/
+tmp/
+
 # Campaign bundle: rebuilt by scripts/build_bundle.py, and its MSA/YAML payload is
 # large and machine-generated. The templates it is built FROM live in bundle_src/.
 bundle/
