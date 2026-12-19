@@ -22,7 +22,10 @@ and the calibration and targets as they appear. Rebuilt by `scripts/build_dashbo
 (`.github/workflows/pages.yml`) on every push to `main` and every three hours, so progress
 mirrored to gannet shows up without a push.
 
-- `data/phases.yaml` — edit `status` and `note` here as work moves; the dashboard reads it.
+- `data/phases.yaml` — edit `status`, `summary` and `note` here as work moves; the dashboard
+  reads it. Write numbers the pipeline produces as `{names}` (listed at the top of that
+  file's build step, `facts` in `scripts/build_dashboard.py`) rather than typing them, so
+  the prose cannot drift from the tiles; an unknown name stops the build.
 - `data/host_panel.yaml` — the twelve host axes and the reason for each. **Frozen at the
   phase 2 commit**; nothing is added once scores exist.
 - `metadata/phase0_snapshot.json` — committed snapshot of the gitignored phase 0 triage, so

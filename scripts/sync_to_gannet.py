@@ -34,6 +34,7 @@ MAX_PLAIN_BYTES = 10 * 1024 * 1024   # bigger tables are gzipped into the snapsh
 
 # The small tables the dashboard reads. Everything else stays on gannet.
 SNAPSHOT_FILES = [
+    "phase0_triage/oshv1_triage_table.tsv",   # protein -> ORF names for the fold-call table
     "phase1_fold/viral_plddt.tsv",
     "phase2_foldseek/viral_fold_calls.tsv",
     "phase2_foldseek/merizo_domains.tsv",

@@ -1,9 +1,13 @@
 {
- "generated_at": "2026-12-19T02:57:04+00:00",
- "commit": "8837b5d",
+ "generated_at": "2026-12-19T03:10:15+00:00",
+ "commit": "3486908",
+ "commit_date": "2026-12-18T19:04:19-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
+ "served_from": [
+  "local"
+ ],
  "virus": "Ostreid herpesvirus 1",
  "host": "Magallana (Crassostrea) gigas",
  "oshv1_accession": "NC_005881.2",
@@ -21,6 +25,8 @@
   "wall_hours_estimate": 5.6,
   "unique_chains": 774,
   "msa_hours_estimate": 19,
+  "call_ipsae_min": 0.7,
+  "call_ifplddt_min": 78.0,
   "cofold_max_tokens": 1400,
   "plddt_cutoff": 75.0,
   "fallback_cluster": "UW Hyak Tillicum (gpu-h200, 100 free GPU-hours)"
@@ -30,48 +36,56 @@
    "id": "0",
    "title": "Fetch and triage",
    "status": "done",
-   "note": "scripts/00_fetch_and_triage.py, run locally 2026-12-18. OsHV-1 NC_005881.2 gives 127 CDS which collapse to 116 unique proteins once the 11 inverted-repeat copies (ORF1-4, ORF116-122) are merged. All 116 carry the product name \"ORFnn\" and nothing else: the reference has no functional annotation to screen on, which is the reason this project starts with folding rather than sequence. Oyster side: GCF_963853765.1 (xbMagGiga1.1, RS_2024_06), 51,045 proteins mapped through the RefSeq feature table onto 26,073 genes, longest isoform per gene. The declared host panel matches 598 foldable genes across 12 axes plus 346 held over 700 aa for domain splitting in phase 2."
+   "summary": "Both proteomes are fetched and triaged: 116 unique viral proteins, none with a functional name, and a declared oyster panel of 692 foldable genes on 12 axes.",
+   "note": "scripts/00_fetch_and_triage.py, run locally 2026-12-18. OsHV-1 NC_005881.2 gives 127 CDS which collapse to 116 unique proteins once the 11 inverted-repeat copies (ORF1-4, ORF116-122) are merged. All 116 carry the product name \"ORFnn\" and nothing else: the reference has no functional annotation to screen on, which is the reason this project starts with folding rather than sequence. Oyster side: GCF_963853765.1 (xbMagGiga1.1, RS_2024_06), 51,045 proteins mapped through the RefSeq feature table onto 25,934 genes, longest isoform per gene. The declared host panel matches 692 foldable genes across 12 axes plus 175 held over 700 aa for domain splitting in phase 2."
   },
   {
    "id": "1",
    "title": "Fold the viral proteome",
    "status": "in_progress",
+   "summary": "ESMFold models exist for 110 of 116 viral proteins, but confidence is low (mean pLDDT 46.1). The AlphaFold2 rescue is on hold until real alignments are built.",
    "note": "slurm/01_fold_viral_proteome.sbatch, on klone ckpt-all with an a40. Step 1A is done: 110 of 116 proteins folded with ESMFold (6 exceed the 1,200 aa cap), run 2026-12-18. The result is poor and that is the finding, not a defect: mean pLDDT 46.1, median 41, and only 5 proteins reach the 75 cutoff, with 74 under 50. ESMFold is a single-sequence model and OsHV-1 has almost no sequence relatives, which is exactly its blind spot. Step 1B, the AF2 rescue, is held. Tried in single-sequence mode it made things worse: across the 61 models that finished it won 26/61, lost on the median (39.0 against 42.7) and wrecked the best structures, YP_024600.1 going 73.5 to 40.2. It is waiting on real MSAs, which are being built off-cluster. Promotion is now gated on measured improvement (scripts/promote_af2.py) rather than applied to every rescued model."
   },
   {
    "id": "2",
    "title": "Domains, Foldseek and fold-family calls",
    "status": "done",
+   "summary": "58 fold-family calls over 25 viral proteins. 39 are remote structural matches; the other 19 are the virus matching its own database entries.",
    "note": "slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the 110 viral structures into 250 domains; Foldseek then searched full-length structures and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 58 fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11 BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed none, which is the viral fold database earning its place. But BFVD is built from UniProt viral proteins and contains OsHV-1 itself: 19 of the 58 calls are the protein matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1 is ORF118 and hits \"Putative RING finger protein ORF118\". Those are annotation transfer, not structural inference, and are labelled \"self\" in the evidence column. The 39 remote calls over 19 proteins are the real result, and they are not spread evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those without, so they concentrate where the structures are good. Foldseek runs on CPU - the container ships no CUDA build, and --gpu parses but dies - and the databases are staged onto node-local disk first, because the searches are seek-bound rather than bandwidth-bound. This is what makes the fold-matched arm possible. The panel is frozen here."
   },
   {
    "id": "3",
    "title": "Pair design and bundle",
    "status": "in_progress",
-   "note": "scripts/02_pair_design.py sizes six arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 2,406 seed-1 pairs, 145 A40-hours, about 4.5 h wall across 32 array tasks, of which the 18 positive controls cost under one. Controls stand at 50% only because F1 is still empty; they settle near 31% once phase 2 fills it. scripts/build_bundle.py then writes the self-contained campaign directory. Still missing: the fold-family calls that F1 depends on."
+   "summary": "2,518 pairs designed over 6 arms, about 179 GPU-hours. The fold-matched arm is still empty: the design has to be re-run now that phase 2 is done.",
+   "note": "scripts/02_pair_design.py sizes 6 arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 2,518 seed-1 pairs, 179 A40-hours, about 5.6 h wall across 32 array tasks, of which the 16 positive-control pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign directory. The fold-matched arm F1 holds 0 pairs: this design was sized before phase 2 finished, and has to be re-run now that the fold-family calls F1 depends on exist. Until then the control arms are about half the campaign; they settle near 31% once F1 is filled."
   },
   {
    "id": "4",
    "title": "MSAs, off-cluster",
    "status": "not_started",
-   "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 691 unique chains at roughly 30 min per 20-chain batch is about 17 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides."
+   "summary": "Alignments for 774 unique chains, built on a laptop: about 19 hours, and the slowest step in the project.",
+   "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 774 unique chains at roughly 30 min per 20-chain batch is about 19 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides."
   },
   {
    "id": "5",
    "title": "Co-folding campaign on ckpt",
    "status": "not_started",
-   "note": "bundle scripts/array.slurm, Boltz-2 2.2.1 at seed 1 across six arms, 32 concurrent tasks on ckpt-all. ckpt requeues GPU jobs every 8-9 h whether or not anyone preempts them, so the runner is strided, skip-if-done and write-then-rename: a requeued task loses at most the batch in flight. One real pair is timed first and the whole manifest rescaled by measured/modelled before the array is let loose."
+   "summary": "Every designed pair co-folded with Boltz-2 as one preemptible array, after one real pair has been timed.",
+   "note": "bundle scripts/array.slurm, Boltz-2 2.2.1 at seed 1 across 6 arms, 32 concurrent tasks on ckpt-all. ckpt requeues GPU jobs every 8-9 h whether or not anyone preempts them, so the runner is strided, skip-if-done and write-then-rename: a requeued task loses at most the batch in flight. One real pair is timed first and the whole manifest rescaled by measured/modelled before the array is let loose."
   },
   {
    "id": "6",
    "title": "Calibration and calling",
    "status": "not_started",
+   "summary": "Thresholds derived from this project's own control arms, then used to call interactions.",
    "note": "bundle scripts/collect_metrics.py, then scripts/03_score_cofolds.py. Thresholds are derived against this project's own shuffled, random and POSITIVE control arms. The call rule takes one PAE-family metric and one pLDDT-family metric. pDockQ is never thresholded: it depends only on interface pLDDT and contact count, saturates at 0.742, and has scored its maximum on a shuffled control. Buried surface area likewise. Runs flagged oom_fallback used a shallower MSA and are excluded from calibration."
   },
   {
    "id": "7",
    "title": "Priming targets",
    "status": "not_started",
+   "summary": "Each stable hit becomes a hypothesis a hatchery could act on, including reasons not to prime an axis.",
    "note": "scripts/04_rank_priming_targets.py. Each stable hit becomes a priming hypothesis: which oyster axis the virus engages, whether that reads as suppression or dependence, and what a hatchery could do about it in seed or broodstock. A hit on an axis upstream of a neutralised effector is a reason NOT to prime that axis, and those are recorded too."
   }
  ],
@@ -461,34 +475,49 @@
  "foldseek": {
   "where": "local",
   "viral_proteins_called": 25,
+  "n_calls": 58,
   "families": [
    {
     "label": "polymerase_fold",
-    "n": 19
-   },
-   {
-    "label": "ring_e3_ligase",
-    "n": 16
+    "n": 19,
+    "remote": 17,
+    "self": 2
    },
    {
     "label": "bir_iap_like",
-    "n": 11
+    "n": 11,
+    "remote": 11,
+    "self": 0
    },
    {
     "label": "membrane_glycoprotein",
-    "n": 5
+    "n": 5,
+    "remote": 3,
+    "self": 2
    },
    {
     "label": "nucleotidyltransferase",
-    "n": 3
+    "n": 3,
+    "remote": 3,
+    "self": 0
    },
    {
     "label": "rna_helicase",
-    "n": 2
+    "n": 2,
+    "remote": 2,
+    "self": 0
    },
    {
     "label": "nuclease",
-    "n": 2
+    "n": 2,
+    "remote": 2,
+    "self": 0
+   },
+   {
+    "label": "ring_e3_ligase",
+    "n": 16,
+    "remote": 1,
+    "self": 15
    }
   ],
   "self_matches": 19,
@@ -530,10 +559,12 @@
     "n": 58
    }
   ],
-  "top": [
+  "calls": [
    {
-    "protein_id": "YP_024638.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024638.1",
+    "is_domain": true,
+    "orf": "ORF99",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.9987,
@@ -542,8 +573,10 @@
     "target_header": "A0A916KNX1 Inhibitor of apoptosis 3"
    },
    {
-    "protein_id": "YP_024586.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024586.1",
+    "is_domain": true,
+    "orf": "ORF42",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.9979,
@@ -552,8 +585,10 @@
     "target_header": "Q8B9I1 Inhibitor of apoptosis-2"
    },
    {
-    "protein_id": "YP_024626.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024626.1",
+    "is_domain": true,
+    "orf": "ORF87",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.9972,
@@ -563,7 +598,9 @@
    },
    {
     "protein_id": "YP_024638.1",
+    "is_domain": false,
     "orf": "ORF99",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.9951,
@@ -572,28 +609,10 @@
     "target_header": "A0AAF1D274 Iap-3"
    },
    {
-    "protein_id": "YP_024644.1_merizo_v2",
-    "orf": "",
-    "fold_family": "ring_e3_ligase",
-    "source_db": "bfvd",
-    "alntmscore": 0.9946,
-    "prob": 1.0,
-    "fident": 100.0,
-    "target_header": "V9QL67 RING-type domain-containing protein"
-   },
-   {
-    "protein_id": "YP_024586.1_merizo_v2",
-    "orf": "",
-    "fold_family": "ring_e3_ligase",
-    "source_db": "bfvd",
-    "alntmscore": 0.9894,
-    "prob": 1.0,
-    "fident": 100.0,
-    "target_header": "V9QMT8 RING-type domain-containing protein"
-   },
-   {
     "protein_id": "YP_024626.1",
+    "is_domain": false,
     "orf": "ORF87",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.9878,
@@ -602,8 +621,10 @@
     "target_header": "B2YG55 Inhibitor of apoptosis protein"
    },
    {
-    "protein_id": "YP_024635.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024635.1",
+    "is_domain": true,
+    "orf": "ORF96",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.9878,
@@ -612,18 +633,10 @@
     "target_header": "A0A346RNW9 Iap-3"
    },
    {
-    "protein_id": "YP_024644.1_merizo_v2",
-    "orf": "",
-    "fold_family": "ring_e3_ligase",
-    "source_db": "bfvd",
-    "alntmscore": 0.9526,
-    "prob": 1.0,
-    "fident": 100.0,
-    "target_header": "V9QMD6 RING-type domain-containing protein"
-   },
-   {
-    "protein_id": "YP_024586.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024586.1",
+    "is_domain": true,
+    "orf": "ORF42",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.9409,
@@ -632,8 +645,10 @@
     "target_header": "B0FDN4 Inhibitor of apoptosis protein 3"
    },
    {
-    "protein_id": "YP_024572.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024572.1",
+    "is_domain": true,
+    "orf": "ORF27",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.9288,
@@ -642,18 +657,10 @@
     "target_header": "A0A3G1E449 RNA-directed DNA polymerase (EC 2.7.7.49)"
    },
    {
-    "protein_id": "YP_024597.1_merizo_v2",
-    "orf": "",
-    "fold_family": "membrane_glycoprotein",
-    "source_db": "bfvd",
-    "alntmscore": 0.9266,
-    "prob": 1.0,
-    "fident": 100.0,
-    "target_header": "V9QL85 Envelope glycoprotein H"
-   },
-   {
-    "protein_id": "YP_024614.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024614.1",
+    "is_domain": true,
+    "orf": "ORF75",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.9217,
@@ -662,8 +669,10 @@
     "target_header": "A0A4Y1PHH6 RNA-directed DNA polymerase (EC 2.7.7.49)"
    },
    {
-    "protein_id": "YP_024626.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024626.1",
+    "is_domain": true,
+    "orf": "ORF87",
+    "evidence": "remote",
     "fold_family": "bir_iap_like",
     "source_db": "bfvd",
     "alntmscore": 0.8873,
@@ -672,8 +681,10 @@
     "target_header": "A0A161CD50 IAP-5"
    },
    {
-    "protein_id": "YP_024552.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024552.1",
+    "is_domain": true,
+    "orf": "ORF7",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.8665,
@@ -683,7 +694,9 @@
    },
    {
     "protein_id": "YP_024572.1",
+    "is_domain": false,
     "orf": "ORF27",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.866,
@@ -692,18 +705,10 @@
     "target_header": "A0AA49QA54 RNA-directed DNA polymerase (EC 2.7.7.49)"
    },
    {
-    "protein_id": "YP_024636.1_merizo_v2",
-    "orf": "",
-    "fold_family": "ring_e3_ligase",
-    "source_db": "bfvd",
-    "alntmscore": 0.8625,
-    "prob": 1.0,
-    "fident": 100.0,
-    "target_header": "V9QMY1 RING-type domain-containing protein"
-   },
-   {
-    "protein_id": "YP_024607.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024607.1",
+    "is_domain": true,
+    "orf": "ORF67",
+    "evidence": "remote",
     "fold_family": "rna_helicase",
     "source_db": "bfvd",
     "alntmscore": 0.8491,
@@ -712,8 +717,10 @@
     "target_header": "A0A143DGW3 Putative DEAD-box ATP-dependent RNA helicase"
    },
    {
-    "protein_id": "YP_024647.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024647.1",
+    "is_domain": true,
+    "orf": "ORF109",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.8132,
@@ -722,8 +729,10 @@
     "target_header": "A0A2Z5U646 DNA packaging terminase subunit 1"
    },
    {
-    "protein_id": "YP_024552.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024552.1",
+    "is_domain": true,
+    "orf": "ORF7",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.8061,
@@ -732,8 +741,10 @@
     "target_header": "A0A2H4UWD0 DEXDc helicase-primase"
    },
    {
-    "protein_id": "YP_024593.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024593.1",
+    "is_domain": true,
+    "orf": "ORF49",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.804,
@@ -742,8 +753,10 @@
     "target_header": "Q6R7L6 Putative primase (EC 2.7.7.-)"
    },
    {
-    "protein_id": "YP_024647.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024647.1",
+    "is_domain": true,
+    "orf": "ORF109",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.7948,
@@ -753,7 +766,9 @@
    },
    {
     "protein_id": "YP_024634.1",
+    "is_domain": false,
     "orf": "ORF95",
+    "evidence": "remote",
     "fold_family": "nuclease",
     "source_db": "bfvd",
     "alntmscore": 0.7935,
@@ -762,8 +777,10 @@
     "target_header": "A0A143DHA8 PD-(D/E)XK endonuclease-like domain-containing protein"
    },
    {
-    "protein_id": "YP_024634.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024634.1",
+    "is_domain": true,
+    "orf": "ORF95",
+    "evidence": "remote",
     "fold_family": "nuclease",
     "source_db": "bfvd",
     "alntmscore": 0.7935,
@@ -772,14 +789,472 @@
     "target_header": "A0A143DHA8 PD-(D/E)XK endonuclease-like domain-containing protein"
    },
    {
-    "protein_id": "YP_024657.1_merizo_v2",
-    "orf": "",
+    "protein_id": "YP_024657.1",
+    "is_domain": true,
+    "orf": "ORF115",
+    "evidence": "remote",
     "fold_family": "polymerase_fold",
     "source_db": "bfvd",
     "alntmscore": 0.781,
     "prob": 1.0,
     "fident": 20.0,
     "target_header": "A0A2H4UWD6 DEXDc helicase-primase"
+   },
+   {
+    "protein_id": "YP_024597.1",
+    "is_domain": true,
+    "orf": "ORF54",
+    "evidence": "remote",
+    "fold_family": "membrane_glycoprotein",
+    "source_db": "bfvd",
+    "alntmscore": 0.7803,
+    "prob": 1.0,
+    "fident": 62.3,
+    "target_header": "V9QL85 Envelope glycoprotein H"
+   },
+   {
+    "protein_id": "YP_024607.1",
+    "is_domain": false,
+    "orf": "ORF67",
+    "evidence": "remote",
+    "fold_family": "rna_helicase",
+    "source_db": "bfvd",
+    "alntmscore": 0.7663,
+    "prob": 1.0,
+    "fident": 30.6,
+    "target_header": "K4JV47 Putative DEAD-box ATP-dependent RNA helicase"
+   },
+   {
+    "protein_id": "YP_024614.1",
+    "is_domain": false,
+    "orf": "ORF75",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.7662,
+    "prob": 1.0,
+    "fident": 19.1,
+    "target_header": "A0A3G1E440 RNA-directed DNA polymerase (EC 2.7.7.49)"
+   },
+   {
+    "protein_id": "YP_024657.1",
+    "is_domain": false,
+    "orf": "ORF115",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.7562,
+    "prob": 1.0,
+    "fident": 20.1,
+    "target_header": "A0A2H4UWD6 DEXDc helicase-primase"
+   },
+   {
+    "protein_id": "YP_024647.1",
+    "is_domain": false,
+    "orf": "ORF109",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.7541,
+    "prob": 1.0,
+    "fident": 12.1,
+    "target_header": "A0A896ZHN3 Terminase large subunit"
+   },
+   {
+    "protein_id": "YP_024659.1",
+    "is_domain": true,
+    "orf": "ORF117",
+    "evidence": "remote",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.7347,
+    "prob": 1.0,
+    "fident": 39.4,
+    "target_header": "Q6R797 Putative RING finger protein ORF118"
+   },
+   {
+    "protein_id": "YP_024593.1",
+    "is_domain": true,
+    "orf": "ORF49",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.7183,
+    "prob": 1.0,
+    "fident": 33.2,
+    "target_header": "Q6R7L6 Putative primase (EC 2.7.7.-)"
+   },
+   {
+    "protein_id": "YP_024606.1",
+    "is_domain": true,
+    "orf": "ORF66",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.7173,
+    "prob": 1.0,
+    "fident": 12.1,
+    "target_header": "M1GVM5 DNA primase"
+   },
+   {
+    "protein_id": "YP_024552.1",
+    "is_domain": false,
+    "orf": "ORF7",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.7032,
+    "prob": 1.0,
+    "fident": 13.0,
+    "target_header": "A0A2H4UWD6 DEXDc helicase-primase"
+   },
+   {
+    "protein_id": "YP_024593.1",
+    "is_domain": false,
+    "orf": "ORF49",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.7026,
+    "prob": 1.0,
+    "fident": 9.3,
+    "target_header": "A0A1I9KFB2 Primase"
+   },
+   {
+    "protein_id": "YP_024565.1",
+    "is_domain": true,
+    "orf": "ORF20",
+    "evidence": "remote",
+    "fold_family": "nucleotidyltransferase",
+    "source_db": "bfvd",
+    "alntmscore": 0.6529,
+    "prob": 1.0,
+    "fident": 14.0,
+    "target_header": "A0A345KZB4 Nucleotidyltransferase"
+   },
+   {
+    "protein_id": "YP_024644.1",
+    "is_domain": false,
+    "orf": "ORF106",
+    "evidence": "remote",
+    "fold_family": "bir_iap_like",
+    "source_db": "bfvd",
+    "alntmscore": 0.618,
+    "prob": 1.0,
+    "fident": 21.5,
+    "target_header": "A0A9C7BLW1 Baculoviral IAP repeat-containing protein"
+   },
+   {
+    "protein_id": "YP_024605.1",
+    "is_domain": true,
+    "orf": "ORF64",
+    "evidence": "remote",
+    "fold_family": "nucleotidyltransferase",
+    "source_db": "bfvd",
+    "alntmscore": 0.6161,
+    "prob": 1.0,
+    "fident": 12.8,
+    "target_header": "A0A0F6SIV9 2'-5' RNA ligase"
+   },
+   {
+    "protein_id": "YP_024608.1",
+    "is_domain": true,
+    "orf": "ORF68",
+    "evidence": "remote",
+    "fold_family": "membrane_glycoprotein",
+    "source_db": "bfvd",
+    "alntmscore": 0.5817,
+    "prob": 1.0,
+    "fident": 21.1,
+    "target_header": "V9QL85 Envelope glycoprotein H"
+   },
+   {
+    "protein_id": "YP_024605.1",
+    "is_domain": false,
+    "orf": "ORF64",
+    "evidence": "remote",
+    "fold_family": "nucleotidyltransferase",
+    "source_db": "bfvd",
+    "alntmscore": 0.579,
+    "prob": 1.0,
+    "fident": 13.4,
+    "target_header": "A0A0F6SIV9 2'-5' RNA ligase"
+   },
+   {
+    "protein_id": "YP_024586.1",
+    "is_domain": false,
+    "orf": "ORF42",
+    "evidence": "remote",
+    "fold_family": "bir_iap_like",
+    "source_db": "bfvd",
+    "alntmscore": 0.5731,
+    "prob": 1.0,
+    "fident": 23.1,
+    "target_header": "A0A2S1XBE3 IAP-3"
+   },
+   {
+    "protein_id": "YP_024606.1",
+    "is_domain": false,
+    "orf": "ORF66",
+    "evidence": "remote",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.4946,
+    "prob": 1.0,
+    "fident": 10.1,
+    "target_header": "M1HS86 DNA primase"
+   },
+   {
+    "protein_id": "YP_024635.1",
+    "is_domain": false,
+    "orf": "ORF96",
+    "evidence": "remote",
+    "fold_family": "bir_iap_like",
+    "source_db": "bfvd",
+    "alntmscore": 0.4457,
+    "prob": 1.0,
+    "fident": 22.5,
+    "target_header": "A0A1S5YDA9 Putative inhibitor of apoptosis"
+   },
+   {
+    "protein_id": "YP_024608.1",
+    "is_domain": false,
+    "orf": "ORF68",
+    "evidence": "remote",
+    "fold_family": "membrane_glycoprotein",
+    "source_db": "bfvd",
+    "alntmscore": 0.4422,
+    "prob": 1.0,
+    "fident": 23.0,
+    "target_header": "V9QL85 Envelope glycoprotein H"
+   },
+   {
+    "protein_id": "YP_024644.1",
+    "is_domain": true,
+    "orf": "ORF106",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.9946,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QL67 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024586.1",
+    "is_domain": true,
+    "orf": "ORF42",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.9894,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QMT8 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024644.1",
+    "is_domain": true,
+    "orf": "ORF106",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.9526,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QMD6 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024597.1",
+    "is_domain": true,
+    "orf": "ORF54",
+    "evidence": "self",
+    "fold_family": "membrane_glycoprotein",
+    "source_db": "bfvd",
+    "alntmscore": 0.9266,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QL85 Envelope glycoprotein H"
+   },
+   {
+    "protein_id": "YP_024636.1",
+    "is_domain": true,
+    "orf": "ORF97",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.8625,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QMY1 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024554.1",
+    "is_domain": true,
+    "orf": "ORF9",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.7312,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "Q6R7L4 Putative RING finger protein ORF9"
+   },
+   {
+    "protein_id": "YP_024659.1",
+    "is_domain": true,
+    "orf": "ORF117",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.6891,
+    "prob": 1.0,
+    "fident": 98.3,
+    "target_header": "V9QLB8 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024644.1",
+    "is_domain": true,
+    "orf": "ORF106",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.6701,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QMD6 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024663.1",
+    "is_domain": true,
+    "orf": "ORF121",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.646,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "I2E7F8 RING finger protein"
+   },
+   {
+    "protein_id": "YP_024635.1",
+    "is_domain": true,
+    "orf": "ORF96",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.5997,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QMF2 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024663.1",
+    "is_domain": false,
+    "orf": "ORF121",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.5362,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "I2E7F8 RING finger protein"
+   },
+   {
+    "protein_id": "YP_024550.1",
+    "is_domain": true,
+    "orf": "ORF4",
+    "evidence": "self",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.4861,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "A0A077H4N7 DNA polymerase I conserved domain protein"
+   },
+   {
+    "protein_id": "YP_024597.1",
+    "is_domain": false,
+    "orf": "ORF54",
+    "evidence": "self",
+    "fold_family": "membrane_glycoprotein",
+    "source_db": "bfvd",
+    "alntmscore": 0.4794,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "V9QL85 Envelope glycoprotein H"
+   },
+   {
+    "protein_id": "YP_024659.1",
+    "is_domain": true,
+    "orf": "ORF117",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.455,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "Q6R796 Putative RING finger protein ORF117"
+   },
+   {
+    "protein_id": "YP_024636.1",
+    "is_domain": false,
+    "orf": "ORF97",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.4518,
+    "prob": 1.0,
+    "fident": 99.4,
+    "target_header": "V9QMY1 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024660.1",
+    "is_domain": true,
+    "orf": "ORF118",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.4444,
+    "prob": 1.0,
+    "fident": 100.0,
+    "target_header": "Q6R797 Putative RING finger protein ORF118"
+   },
+   {
+    "protein_id": "YP_024550.1",
+    "is_domain": false,
+    "orf": "ORF4",
+    "evidence": "self",
+    "fold_family": "polymerase_fold",
+    "source_db": "bfvd",
+    "alntmscore": 0.4423,
+    "prob": 1.0,
+    "fident": 99.0,
+    "target_header": "W0FY47 DNA polymerase I conserved domain protein"
+   },
+   {
+    "protein_id": "YP_024582.1",
+    "is_domain": true,
+    "orf": "ORF38",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.4364,
+    "prob": 1.0,
+    "fident": 98.5,
+    "target_header": "V9QMW7 RING-type domain-containing protein"
+   },
+   {
+    "protein_id": "YP_024554.1",
+    "is_domain": true,
+    "orf": "ORF9",
+    "evidence": "self",
+    "fold_family": "ring_e3_ligase",
+    "source_db": "bfvd",
+    "alntmscore": 0.4152,
+    "prob": 1.0,
+    "fident": 98.8,
+    "target_header": "V9QMD8 RING-type domain-containing protein"
    }
   ]
  },

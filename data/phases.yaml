@@ -1,26 +1,43 @@
 # Where each phase stands, shown on the dashboard.
 # status: done | in_progress | not_started | blocked. Edit `note` and `status` as work moves.
+#
+# `summary` is the one or two sentences a visitor reads; `note` is the full record,
+# shown behind "Details".
+#
+# Numbers the pipeline produces are written as {names}, not typed in, and
+# scripts/build_dashboard.py fills them from the same data as the tiles and tables,
+# so the prose cannot fall out of step with them. An unknown name stops the build
+# and prints the list of known ones (the `facts` table in that script). A number
+# with no {name} is a hand-entered one: check it when the results change.
 phases:
   - id: "0"
     title: Fetch and triage
     status: done
+    summary: >-
+      Both proteomes are fetched and triaged: {viral_proteins} unique viral proteins, none
+      with a functional name, and a declared oyster panel of {panel} foldable genes on
+      {host_axes} axes.
     note: >-
-      scripts/00_fetch_and_triage.py, run locally 2026-12-18. OsHV-1 NC_005881.2 gives 127 CDS
-      which collapse to 116 unique proteins once the 11 inverted-repeat copies (ORF1-4,
-      ORF116-122) are merged. All 116 carry the product name "ORFnn" and nothing else: the
+      scripts/00_fetch_and_triage.py, run locally 2026-12-18. OsHV-1 NC_005881.2 gives {viral_cds} CDS
+      which collapse to {viral_proteins} unique proteins once the {viral_repeat_copies} inverted-repeat copies (ORF1-4,
+      ORF116-122) are merged. All {viral_proteins} carry the product name "ORFnn" and nothing else: the
       reference has no functional annotation to screen on, which is the reason this project
       starts with folding rather than sequence. Oyster side: GCF_963853765.1 (xbMagGiga1.1,
-      RS_2024_06), 51,045 proteins mapped through the RefSeq feature table onto 26,073 genes,
-      longest isoform per gene. The declared host panel matches 598 foldable genes across 12
-      axes plus 346 held over 700 aa for domain splitting in phase 2.
+      RS_2024_06), 51,045 proteins mapped through the RefSeq feature table onto {host_genes} genes,
+      longest isoform per gene. The declared host panel matches {panel} foldable genes across {host_axes}
+      axes plus {panel_held} held over 700 aa for domain splitting in phase 2.
   - id: "1"
     title: Fold the viral proteome
     status: in_progress
+    summary: >-
+      ESMFold models exist for {structures} of {viral_proteins} viral proteins, but
+      confidence is low (mean pLDDT {mean_plddt}). The AlphaFold2 rescue is on hold until
+      real alignments are built.
     note: >-
       slurm/01_fold_viral_proteome.sbatch, on klone ckpt-all with an a40. Step 1A is done:
-      110 of 116 proteins folded with ESMFold (6 exceed the 1,200 aa cap), run 2026-12-18.
-      The result is poor and that is the finding, not a defect: mean pLDDT 46.1, median 41,
-      and only 5 proteins reach the 75 cutoff, with 74 under 50. ESMFold is a single-sequence
+      {structures} of {viral_proteins} proteins folded with ESMFold (6 exceed the 1,200 aa cap), run 2026-12-18.
+      The result is poor and that is the finding, not a defect: mean pLDDT {mean_plddt}, median 41,
+      and only {above_cutoff} proteins reach the 75 cutoff, with 74 under 50. ESMFold is a single-sequence
       model and OsHV-1 has almost no sequence relatives, which is exactly its blind spot.
       Step 1B, the AF2 rescue, is held. Tried in single-sequence mode it made things worse:
       across the 61 models that finished it won 26/61, lost on the median (39.0 against 42.7)
@@ -30,19 +47,23 @@ phases:
   - id: "2"
     title: Domains, Foldseek and fold-family calls
     status: done
+    summary: >-
+      {fold_calls} fold-family calls over {fold_called_proteins} viral proteins.
+      {fold_remote_calls} are remote structural matches; the other {fold_self_calls} are
+      the virus matching its own database entries.
     note: >-
       slurm/02_domains_and_foldseek.sbatch, run 2026-12-18 in 12 minutes. Merizo split the
-      110 viral structures into 250 domains; Foldseek then searched full-length structures
-      and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is 58
-      fold calls over 25 distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11
+      {structures} viral structures into 250 domains; Foldseek then searched full-length structures
+      and domains against BFVD, PDB and CATH50 (AFDB50 was never fetched). The result is {fold_calls}
+      fold calls over {fold_called_proteins} distinct viral proteins: 19 polymerase, 16 RING E3 ligase, 11
       BIR/IAP-like, 5 membrane glycoprotein, and 7 across nucleotidyltransferase, RNA
       helicase and nuclease. Every surviving call came from BFVD; PDB and CATH50 contributed
       none, which is the viral fold database earning its place. But BFVD is built from
-      UniProt viral proteins and contains OsHV-1 itself: 19 of the 58 calls are the protein
+      UniProt viral proteins and contains OsHV-1 itself: {fold_self_calls} of the {fold_calls} calls are the protein
       matching its own entry at about 100% identity, confirmed by ORF number - YP_024660.1
       is ORF118 and hits "Putative RING finger protein ORF118". Those are annotation
       transfer, not structural inference, and are labelled "self" in the evidence column.
-      The 39 remote calls over 19 proteins are the real result, and they are not spread
+      The {fold_remote_calls} remote calls over {fold_remote_proteins} proteins are the real result, and they are not spread
       evenly: ring_e3_ligase falls from 16 to 1 once self-hits are removed, while
       BIR/IAP-like keeps all 11 and polymerase 17 of 19. The calls are not an artefact
       of bad monomers: proteins with a call have median pLDDT 58.6 against 37.9 for those
@@ -54,21 +75,30 @@ phases:
   - id: "3"
     title: Pair design and bundle
     status: in_progress
+    summary: >-
+      {total_pairs} pairs designed over {arm_count} arms, about {gpu_hours} GPU-hours.
+      The fold-matched arm is still empty: the design has to be re-run now that phase 2
+      is done.
     note: >-
-      scripts/02_pair_design.py sizes six arms against an A40 runtime prior and reports
+      scripts/02_pair_design.py sizes {arm_count} arms against an A40 runtime prior and reports
       wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming
-      on Tillicum is gone. Current design: 2,406 seed-1 pairs, 145 A40-hours, about 4.5 h wall
-      across 32 array tasks, of which the 18 positive controls cost under one. Controls stand
-      at 50% only because F1 is still empty; they settle near 31% once phase 2 fills it.
-      scripts/build_bundle.py then writes the self-contained campaign directory. Still missing:
-      the fold-family calls that F1 depends on.
+      on Tillicum is gone. Current design: {total_pairs} seed-1 pairs, {gpu_hours} A40-hours, about {wall_hours} h
+      wall across {array_tasks} array tasks, of which the {positive_control_pairs} positive-control
+      pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign
+      directory. The fold-matched arm F1 holds {f1_pairs} pairs: this design was sized before
+      phase 2 finished, and has to be re-run now that the fold-family calls F1 depends on
+      exist. Until then the control arms are about half the campaign; they settle near 31%
+      once F1 is filled.
   - id: "4"
     title: MSAs, off-cluster
     status: not_started
+    summary: >-
+      Alignments for {unique_chains} unique chains, built on a laptop: about
+      {msa_hours} hours, and the slowest step in the project.
     note: >-
       bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather
       than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem
-      load. 691 unique chains at roughly 30 min per 20-chain batch is about 17 hours, and this
+      load. {unique_chains} unique chains at roughly 30 min per 20-chain batch is about {msa_hours} hours, and this
       is the critical path of the whole project - far longer than the folding it feeds.
       Alignments are per chain and reused across every pair that chain appears in. They are
       unpaired, which is correct for a virus-against-host screen: pairing matches rows by
@@ -76,8 +106,11 @@ phases:
   - id: "5"
     title: Co-folding campaign on ckpt
     status: not_started
+    summary: >-
+      Every designed pair co-folded with Boltz-2 as one preemptible array, after one
+      real pair has been timed.
     note: >-
-      bundle scripts/array.slurm, Boltz-2 2.2.1 at seed 1 across six arms, 32 concurrent
+      bundle scripts/array.slurm, Boltz-2 2.2.1 at seed 1 across {arm_count} arms, {array_tasks} concurrent
       tasks on ckpt-all. ckpt requeues GPU jobs every 8-9 h whether or not anyone preempts
       them, so the runner is strided, skip-if-done and write-then-rename: a requeued task
       loses at most the batch in flight. One real pair is timed first and the whole manifest
@@ -85,6 +118,9 @@ phases:
   - id: "6"
     title: Calibration and calling
     status: not_started
+    summary: >-
+      Thresholds derived from this project's own control arms, then used to call
+      interactions.
     note: >-
       bundle scripts/collect_metrics.py, then scripts/03_score_cofolds.py. Thresholds are
       derived against this project's own shuffled, random and POSITIVE control arms. The call
@@ -95,6 +131,9 @@ phases:
   - id: "7"
     title: Priming targets
     status: not_started
+    summary: >-
+      Each stable hit becomes a hypothesis a hatchery could act on, including reasons
+      not to prime an axis.
     note: >-
       scripts/04_rank_priming_targets.py. Each stable hit becomes a priming hypothesis: which
       oyster axis the virus engages, whether that reads as suppression or dependence, and what

@@ -133,7 +133,9 @@ def main():
                 if prev is None or score > prev["score"]:
                     best[call_key] = {
                         "protein_id": prot,
-                        "orf": orf_of.get(prot, ""),
+                        # A domain's id is its protein's plus "_merizo_v2"; look the
+                        # ORF up under the protein, or every domain row gets none.
+                        "orf": orf_of.get(prot.split("_merizo")[0], ""),
                         "unit": unit,
                         "query": q,
                         "fold_family": family,
