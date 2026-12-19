@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-19T03:47:22+00:00",
- "commit": "3594ab3",
- "commit_date": "2026-12-18T19:39:58-08:00",
+ "generated_at": "2026-12-19T03:52:50+00:00",
+ "commit": "2ce0645",
+ "commit_date": "2026-12-18T19:47:23-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -63,7 +63,7 @@
   {
    "id": "4",
    "title": "MSAs, off-cluster",
-   "status": "not_started",
+   "status": "in_progress",
    "summary": "Alignments for 1,059 unique chains, built on a laptop: about 26 hours, and the slowest step in the project.",
    "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 1,059 unique chains at roughly 30 min per 20-chain batch is about 26 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides."
   },
@@ -1343,7 +1343,8 @@
   "phases": 8,
   "in_progress": [
    "Fold the viral proteome",
-   "Pair design and bundle"
+   "Pair design and bundle",
+   "MSAs, off-cluster"
   ]
  }
 }

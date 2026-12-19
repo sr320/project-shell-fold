@@ -91,7 +91,7 @@ phases:
       rebuilt from it.
   - id: "4"
     title: MSAs, off-cluster
-    status: not_started
+    status: in_progress
     summary: >-
       Alignments for {unique_chains} unique chains, built on a laptop: about
       {msa_hours} hours, and the slowest step in the project.
