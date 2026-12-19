@@ -1,0 +1,4 @@
+protein_id	esmfold_plddt	af2_plddt	decision
+YP_024586.1	84.40	82.80	kept_esmfold
+YP_024594.1	79.32	86.78	promoted
+YP_024626.1	78.92	94.90	promoted

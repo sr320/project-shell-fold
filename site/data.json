@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-19T03:52:50+00:00",
- "commit": "2ce0645",
- "commit_date": "2026-12-18T19:47:23-08:00",
+ "generated_at": "2026-12-19T16:34:03+00:00",
+ "commit": "410d11d",
+ "commit_date": "2026-12-19T04:28:08-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -42,9 +42,9 @@
   {
    "id": "1",
    "title": "Fold the viral proteome",
-   "status": "in_progress",
-   "summary": "ESMFold models exist for 110 of 116 viral proteins, but confidence is low (mean pLDDT 46.1). The AlphaFold2 rescue is on hold until real alignments are built.",
-   "note": "slurm/01_fold_viral_proteome.sbatch, on klone ckpt-all with an a40. Step 1A is done: 110 of 116 proteins folded with ESMFold (6 exceed the 1,200 aa cap), run 2026-12-18. The result is poor and that is the finding, not a defect: mean pLDDT 46.1, median 41, and only 5 proteins reach the 75 cutoff, with 74 under 50. ESMFold is a single-sequence model and OsHV-1 has almost no sequence relatives, which is exactly its blind spot. Step 1B, the AF2 rescue, is held. Tried in single-sequence mode it made things worse: across the 61 models that finished it won 26/61, lost on the median (39.0 against 42.7) and wrecked the best structures, YP_024600.1 going 73.5 to 40.2. It is waiting on real MSAs, which are being built off-cluster. Promotion is now gated on measured improvement (scripts/promote_af2.py) rather than applied to every rescued model."
+   "status": "done",
+   "summary": "110 of 116 viral proteins have a structure, but confidence is low (mean pLDDT 46.3) and that is the finding. Only 3 proteins had an alignment deep enough to improve on, and 2 of them did.",
+   "note": "slurm/01_fold_viral_proteome.sbatch, on klone ckpt-all with an a40. Step 1A: 110 of 116 proteins folded with ESMFold (6 exceed the 1,200 aa cap), run 2026-12-18. The result is poor and that is the finding, not a defect: mean pLDDT 46.3, median 41, only 5 proteins reaching the 75 cutoff and 74 under 50. ESMFold is a single-sequence model and OsHV-1 has almost no sequence relatives, which is exactly its blind spot. Step 1B was designed to rescue every low-confidence monomer with AlphaFold2 and does not, because the alignments will not support it. Of the 111 viral chains in the campaign registry, 99 have fewer than ten homologs covering 70% of their length and 14 have nothing but themselves: ColabFoldDB holds no malacoherpesvirus diversity, and the only relatives on offer are other OsHV-1 isolates at about 99% identity, which carry no covariation. Run without an alignment, AF2 made things worse, winning 26 of 61, losing on the median (39.0 against 42.7) and wrecking the best structures, YP_024600.1 going 73.5 to 40.2. Raw alignment depth would have misled here. Nine viral proteins reach the 8,192-sequence ceiling, but ORF118 gets there at median coverage 0.23, its RING finger recruiting RING domains from across the database to a fifty-residue patch of a 222-residue protein. Counting only homologs that span most of the query separates cleanly, at 4,397, 3,639 and 267 for the 3 that qualify against 15 for the next best (scripts/select_af2_msas.py, run 2026-12-19). Those 3 were re-folded against their real alignments; 2 beat their ESMFold models and were promoted, YP_024626.1 going 78.9 to 94.9 and YP_024594.1 79.3 to 86.8, while YP_024586.1 lost by 1.6 points and kept the model it had. Promotion is gated on a measured two-point gain (scripts/promote_af2.py), the superseded models are kept in pdbs_esmfold_low/, and every decision is in af2_promotion.tsv. The campaign-wide numbers barely move, because only three proteins were touched. What changes is the top of the distribution: the best viral model is now 94.9 rather than 84.4, and it is a BIR/IAP homolog, one of the apoptosis-evasion candidates phase 2 called. Every other viral chain enters co-folding effectively single-sequence, so the viral side is the weaker partner in every pair the campaign folds."
   },
   {
    "id": "2",
@@ -450,17 +450,18 @@
  "fold": {
   "where": "local",
   "n": 110,
-  "mean": 46.1,
+  "mean": 46.3,
   "above_cutoff": 5,
   "cutoff": 75.0,
+  "best": 94.9,
   "bands": [
    {
     "label": "90 and above, very high",
-    "n": 0
+    "n": 1
    },
    {
     "label": "70-90 confident",
-    "n": 11
+    "n": 10
    },
    {
     "label": "50-70 low",
@@ -470,7 +471,13 @@
     "label": "under 50, very low",
     "n": 74
    }
-  ]
+  ],
+  "af2": {
+   "scanned": 111,
+   "msa_backed": 3,
+   "promoted": 2,
+   "kept": 1
+  }
  },
  "foldseek": {
   "where": "local",
@@ -1339,10 +1346,9 @@
   "panel_held": 175,
   "all_vs_all": 3008344,
   "structures_done": 110,
-  "phases_done": 2,
+  "phases_done": 3,
   "phases": 8,
   "in_progress": [
-   "Fold the viral proteome",
    "Pair design and bundle",
    "MSAs, off-cluster"
   ]

@@ -28,22 +28,42 @@ phases:
       axes plus {panel_held} held over 700 aa for domain splitting in phase 2.
   - id: "1"
     title: Fold the viral proteome
-    status: in_progress
+    status: done
     summary: >-
-      ESMFold models exist for {structures} of {viral_proteins} viral proteins, but
-      confidence is low (mean pLDDT {mean_plddt}). The AlphaFold2 rescue is on hold until
-      real alignments are built.
+      {structures} of {viral_proteins} viral proteins have a structure, but confidence is
+      low (mean pLDDT {mean_plddt}) and that is the finding. Only {af2_msa_backed} proteins
+      had an alignment deep enough to improve on, and {af2_promoted} of them did.
     note: >-
-      slurm/01_fold_viral_proteome.sbatch, on klone ckpt-all with an a40. Step 1A is done:
-      {structures} of {viral_proteins} proteins folded with ESMFold (6 exceed the 1,200 aa cap), run 2026-12-18.
-      The result is poor and that is the finding, not a defect: mean pLDDT {mean_plddt}, median 41,
-      and only {above_cutoff} proteins reach the 75 cutoff, with 74 under 50. ESMFold is a single-sequence
-      model and OsHV-1 has almost no sequence relatives, which is exactly its blind spot.
-      Step 1B, the AF2 rescue, is held. Tried in single-sequence mode it made things worse:
-      across the 61 models that finished it won 26/61, lost on the median (39.0 against 42.7)
-      and wrecked the best structures, YP_024600.1 going 73.5 to 40.2. It is waiting on real
-      MSAs, which are being built off-cluster. Promotion is now gated on measured improvement
-      (scripts/promote_af2.py) rather than applied to every rescued model.
+      slurm/01_fold_viral_proteome.sbatch, on klone ckpt-all with an a40. Step 1A:
+      {structures} of {viral_proteins} proteins folded with ESMFold (6 exceed the 1,200 aa cap),
+      run 2026-12-18. The result is poor and that is the finding, not a defect: mean pLDDT
+      {mean_plddt}, median 41, only {above_cutoff} proteins reaching the 75 cutoff and 74 under 50.
+      ESMFold is a single-sequence model and OsHV-1 has almost no sequence relatives,
+      which is exactly its blind spot.
+      Step 1B was designed to rescue every low-confidence monomer with AlphaFold2 and
+      does not, because the alignments will not support it. Of the 111 viral chains in the
+      campaign registry, 99 have
+      fewer than ten homologs covering 70% of their length and 14 have nothing but themselves:
+      ColabFoldDB holds no malacoherpesvirus diversity, and the only relatives on offer are
+      other OsHV-1 isolates at about 99% identity, which carry no covariation. Run without an
+      alignment, AF2 made things worse, winning 26 of 61, losing on the median (39.0 against 42.7)
+      and wrecking the best structures, YP_024600.1 going 73.5 to 40.2.
+      Raw alignment depth would have misled here. Nine viral proteins reach the 8,192-sequence
+      ceiling, but ORF118 gets there at median coverage 0.23, its RING finger recruiting RING
+      domains from across the database to a fifty-residue patch of a 222-residue protein.
+      Counting only homologs that span most of the query separates cleanly, at 4,397, 3,639 and
+      267 for the {af2_msa_backed} that qualify against 15 for the next best
+      (scripts/select_af2_msas.py, run 2026-12-19). Those {af2_msa_backed} were re-folded against
+      their real alignments; {af2_promoted} beat their ESMFold models and were promoted,
+      YP_024626.1 going 78.9 to {best_plddt} and YP_024594.1 79.3 to 86.8, while YP_024586.1
+      lost by 1.6 points and kept the model it had. Promotion is gated on a measured two-point
+      gain (scripts/promote_af2.py), the superseded models are kept in pdbs_esmfold_low/,
+      and every decision is in af2_promotion.tsv.
+      The campaign-wide numbers barely move, because only three proteins were touched. What
+      changes is the top of the distribution: the best viral model is now {best_plddt} rather
+      than 84.4, and it is a BIR/IAP homolog, one of the apoptosis-evasion candidates phase 2
+      called. Every other viral chain enters co-folding effectively single-sequence, so the
+      viral side is the weaker partner in every pair the campaign folds.
   - id: "2"
     title: Domains, Foldseek and fold-family calls
     status: done

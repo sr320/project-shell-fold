@@ -47,7 +47,10 @@ def main() -> None:
     ap.add_argument("--af2-dir", required=True)
     ap.add_argument("--pdb-dir", required=True)
     ap.add_argument("--superseded-dir", required=True)
-    ap.add_argument("--summary-tsv", required=True)
+    ap.add_argument("--summary-tsv", required=True,
+                    help="viral_plddt.tsv; promoted proteins get their "
+                         "mean_plddt rewritten in place so downstream "
+                         "consumers do not read a superseded number.")
     ap.add_argument("--promotion-log", required=True)
     ap.add_argument("--min-gain", type=float, default=2.0,
                     help="pLDDT points AF2 must win by; below this the ESMFold "
@@ -95,10 +98,42 @@ def main() -> None:
                      f"{af2_plddt:.2f}",
                      decision))
 
-    with open(args.promotion_log, "w") as out:
+    tmp_log = Path(args.promotion_log + ".part")
+    tmp_log.parent.mkdir(parents=True, exist_ok=True)
+    with tmp_log.open("w") as out:
         out.write("protein_id\tesmfold_plddt\taf2_plddt\tdecision\n")
         for r in rows:
             out.write("\t".join(r) + "\n")
+    os.replace(tmp_log, args.promotion_log)
+
+    # Rewrite mean_plddt for whatever was promoted. Swapping the structure on
+    # disk without this leaves viral_plddt.tsv describing a file that no longer
+    # exists -- the dashboard, the pair design and the phase 3 sizing all read
+    # that column, and they would every one of them read a superseded number.
+    new_plddt = {pid: af2 for pid, _esm, af2, dec in rows if dec.startswith("promoted")}
+    summary = Path(args.summary_tsv)
+    if new_plddt and summary.is_file():
+        lines = summary.read_text().splitlines()
+        if lines:
+            header = lines[0].split("\t")
+            try:
+                i_id, i_plddt = header.index("protein_id"), header.index("mean_plddt")
+            except ValueError:
+                print(f"[promote] WARNING: {summary} lacks protein_id/mean_plddt; "
+                      f"left untouched and now stale for {len(new_plddt)} protein(s)")
+            else:
+                updated = 0
+                for n, line in enumerate(lines[1:], start=1):
+                    f = line.split("\t")
+                    if len(f) > max(i_id, i_plddt) and f[i_id] in new_plddt:
+                        f[i_plddt] = new_plddt[f[i_id]]
+                        lines[n] = "\t".join(f)
+                        updated += 1
+                tmp = summary.with_suffix(summary.suffix + ".part")
+                tmp.write_text("\n".join(lines) + "\n")
+                os.replace(tmp, summary)
+                print(f"[promote] rewrote mean_plddt for {updated} protein(s) "
+                      f"in {summary.name}")
 
     print(f"[promote] {promoted} promoted, {kept} kept as ESMFold "
           f"(min gain {args.min_gain} pLDDT); log -> {args.promotion_log}")

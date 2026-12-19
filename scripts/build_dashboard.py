@@ -178,9 +178,27 @@ def build_downstream(gannet_base, env):
             "mean": round(sum(plddt) / len(plddt), 1),
             "above_cutoff": sum(p >= cutoff for p in plddt),
             "cutoff": cutoff,
+            "best": round(max(plddt), 1),
             "bands": [{"label": lab, "n": sum(lo <= p < hi for p in plddt)}
                       for lab, lo, hi in bands],
         }
+
+        # Phase 1B: which monomers had an alignment worth re-folding against, and
+        # which of those earned the swap. Both tables are small and either may be
+        # absent before 1B has run, which is not an error.
+        sel, _ = find_output("results/phase1_fold/af2_msa_selection.tsv", gannet_base,
+                             required=("chain_id", "decision"))
+        prom, _ = find_output("results/phase1_fold/af2_promotion.tsv", gannet_base,
+                              required=("protein_id", "decision"))
+        sel_rows, prom_rows = tsv_rows(sel), tsv_rows(prom)
+        if sel_rows or prom_rows:
+            out["fold"]["af2"] = {
+                "scanned": len(sel_rows) or None,
+                "msa_backed": sum(r.get("decision") == "selected" for r in sel_rows),
+                "promoted": sum((r.get("decision") or "").startswith("promoted")
+                                for r in prom_rows),
+                "kept": sum(r.get("decision") == "kept_esmfold" for r in prom_rows),
+            }
 
     # Phase 2: fold-family calls per viral protein.
     text, where = find_output("results/phase2_foldseek/viral_fold_calls.tsv", gannet_base,
@@ -395,6 +413,10 @@ def main():
         "structures": fd.get("n"),
         "mean_plddt": fd.get("mean"),
         "above_cutoff": fd.get("above_cutoff"),
+        "best_plddt": fd.get("best"),
+        "af2_msa_backed": (fd.get("af2") or {}).get("msa_backed"),
+        "af2_promoted": (fd.get("af2") or {}).get("promoted"),
+        "af2_kept": (fd.get("af2") or {}).get("kept"),
         "fold_calls": fk.get("n_calls"),
         "fold_called_proteins": fk.get("viral_proteins_called"),
         "fold_remote_calls": fk.get("remote_matches"),
