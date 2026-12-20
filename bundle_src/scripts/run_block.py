@@ -78,7 +78,13 @@ def run_batch(bundle, batch, boltz, cache, seed, extra=None, tag="b"):
 
     cmd = boltz.split() + ["predict", str(stage_in), "--out_dir", str(stage_out),
                            "--cache", str(cache), "--seed", str(seed),
-                           "--output_format", "mmcif", "--write_full_pae"]
+                           "--output_format", "mmcif", "--write_full_pae",
+                           # Boltz's optional cuEquivariance kernels are not installed:
+                           # plain `pip install boltz` leaves them out, and the build
+                           # that `boltz[cuda]` pulls in failed to import under the
+                           # torch that pip resolved on klone. Without this flag every
+                           # fold dies on "No module named 'cuequivariance_torch'".
+                           "--no_kernels"]
     if extra:
         cmd += extra
     proc = subprocess.run(cmd, capture_output=True, text=True)
