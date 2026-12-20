@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-20T02:33:05+00:00",
- "commit": "fed75ef",
- "commit_date": "2026-12-19T13:23:37-08:00",
+ "generated_at": "2026-12-20T03:57:50+00:00",
+ "commit": "1d391b2",
+ "commit_date": "2026-12-19T18:33:08-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -63,9 +63,9 @@
   {
    "id": "4",
    "title": "MSAs, off-cluster",
-   "status": "in_progress",
+   "status": "done",
    "summary": "Alignments for 1,056 unique chains, built on a laptop: about 26 hours, and the slowest step in the project.",
-   "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 1,056 unique chains at roughly 30 min per 20-chain batch is about 26 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides."
+   "note": "bundle scripts/make_msas.py against the public ColabFold server, run on a laptop rather than klone: it is CPU- and I/O-bound and checkpoint jobs get throttled under filesystem load. 1,056 unique chains at roughly 30 min per 20-chain batch is about 26 hours, and this is the critical path of the whole project - far longer than the folding it feeds. Alignments are per chain and reused across every pair that chain appears in. They are unpaired, which is correct for a virus-against-host screen: pairing matches rows by shared taxonomy ID and no species contributes to both sides. All 1,056 alignments were finished on 2026-12-19."
   },
   {
    "id": "5",
@@ -1428,11 +1428,10 @@
   "panel_held": 175,
   "all_vs_all": 3008344,
   "structures_done": 110,
-  "phases_done": 3,
+  "phases_done": 4,
   "phases": 8,
   "in_progress": [
-   "Pair design and bundle",
-   "MSAs, off-cluster"
+   "Pair design and bundle"
   ]
  }
 }

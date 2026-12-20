@@ -137,7 +137,7 @@ phases:
       table corrected, and the campaign directory was rebuilt from it the same day.
   - id: "4"
     title: MSAs, off-cluster
-    status: in_progress
+    status: done
     summary: >-
       Alignments for {unique_chains} unique chains, built on a laptop: about
       {msa_hours} hours, and the slowest step in the project.
@@ -148,7 +148,8 @@ phases:
       is the critical path of the whole project - far longer than the folding it feeds.
       Alignments are per chain and reused across every pair that chain appears in. They are
       unpaired, which is correct for a virus-against-host screen: pairing matches rows by
-      shared taxonomy ID and no species contributes to both sides.
+      shared taxonomy ID and no species contributes to both sides. All {unique_chains}
+      alignments were finished on 2026-12-19.
   - id: "5"
     title: Co-folding campaign on ckpt
     status: not_started
