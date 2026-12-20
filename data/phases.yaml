@@ -152,7 +152,7 @@ phases:
       alignments were finished on 2026-12-19.
   - id: "5"
     title: Co-folding campaign on ckpt
-    status: not_started
+    status: in_progress
     summary: >-
       Every designed pair co-folded with Boltz-2 as one preemptible array, after one
       real pair has been timed.
