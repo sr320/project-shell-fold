@@ -142,6 +142,27 @@ def submit(seq, mode="env"):
     raise RuntimeError("timed out waiting for the server")
 
 
+BACKOFF = (60, 120, 300, 600, 900)     # seconds to wait after each refusal
+
+
+def submit_patiently(seq, cid):
+    """submit(), but wait and retry when the server says it is being asked too often.
+
+    Short chains come back in seconds, so a run of them raises the request rate until
+    the server answers 429. Carrying straight on to the next chain only earns another
+    refusal, and the first unattended run lost 206 of 309 chains that way.
+    """
+    for wait in BACKOFF + (None,):
+        try:
+            return submit(seq)
+        except (urllib.error.HTTPError, RuntimeError) as e:
+            limited = getattr(e, "code", None) == 429 or "RATELIMIT" in str(e)
+            if not limited or wait is None:
+                raise
+            print(f"    {cid}: rate limited, waiting {wait} s", flush=True)
+            time.sleep(wait)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bundle", default=".")
@@ -172,7 +193,7 @@ def main():
     failures = []
     for i, cid in enumerate(todo, 1):
         try:
-            a3m = submit(seqs[cid])
+            a3m = submit_patiently(seqs[cid], cid)
             cleaned = trim(a3m, a.max_seqs)
             dst = msa_dir / f"{cid}.a3m"
             tmp = msa_dir / f"{cid}.a3m.part"

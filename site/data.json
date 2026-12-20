@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-19T21:16:52+00:00",
- "commit": "642a95e",
- "commit_date": "2026-12-19T09:34:46-08:00",
+ "generated_at": "2026-12-20T02:33:05+00:00",
+ "commit": "fed75ef",
+ "commit_date": "2026-12-19T13:23:37-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -58,7 +58,7 @@
    "title": "Pair design and bundle",
    "status": "in_progress",
    "summary": "3,954 pairs designed over 6 arms, about 227 GPU-hours. The fold-matched arm holds 1,500 of them; controls are 32%.",
-   "note": "scripts/02_pair_design.py sizes 6 arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 3,954 seed-1 pairs, 227 A40-hours, about 7.1 h wall across 32 array tasks, of which the 16 positive-control pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign directory. The fold-matched arm F1 holds 1,500 pairs, drawn from every viral protein or Merizo domain whose phase 2 fold-family call maps to a host axis, and the control arms are 32% of the campaign. The design was last re-run on 2026-12-19, after phase 2 was repeated on the promoted structures and the fold-family table corrected; the campaign directory still holds the earlier one and has to be rebuilt from it."
+   "note": "scripts/02_pair_design.py sizes 6 arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 3,954 seed-1 pairs, 227 A40-hours, about 7.1 h wall across 32 array tasks, of which the 16 positive-control pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign directory. The fold-matched arm F1 holds 1,500 pairs, drawn from every viral protein or Merizo domain whose phase 2 fold-family call maps to a host axis, and the control arms are 32% of the campaign. The design was last re-run on 2026-12-19, after phase 2 was repeated on the promoted structures and the fold-family table corrected, and the campaign directory was rebuilt from it the same day."
   },
   {
    "id": "4",
