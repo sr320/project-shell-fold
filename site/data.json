@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-20T15:11:34+00:00",
- "commit": "b7aedfd",
- "commit_date": "2026-12-20T07:09:40-08:00",
+ "generated_at": "2026-12-21T02:25:35+00:00",
+ "commit": "b421b4f",
+ "commit_date": "2026-12-20T07:11:35-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -56,7 +56,7 @@
   {
    "id": "3",
    "title": "Pair design and bundle",
-   "status": "in_progress",
+   "status": "done",
    "summary": "3,954 pairs designed over 6 arms, about 227 GPU-hours. The fold-matched arm holds 1,500 of them; controls are 32%.",
    "note": "scripts/02_pair_design.py sizes 6 arms against an A40 runtime prior and reports wall-clock rather than spend, because ckpt is free and the ceiling that forced trimming on Tillicum is gone. Current design: 3,954 seed-1 pairs, 227 A40-hours, about 7.1 h wall across 32 array tasks, of which the 16 positive-control pairs cost under one. scripts/build_bundle.py then writes the self-contained campaign directory. The fold-matched arm F1 holds 1,500 pairs, drawn from every viral protein or Merizo domain whose phase 2 fold-family call maps to a host axis, and the control arms are 32% of the campaign. The design was last re-run on 2026-12-19, after phase 2 was repeated on the promoted structures and the fold-family table corrected, and the campaign directory was rebuilt from it the same day."
   },
@@ -70,9 +70,9 @@
   {
    "id": "5",
    "title": "Co-folding campaign on ckpt",
-   "status": "in_progress",
-   "summary": "Every designed pair co-folded with Boltz-2 as one preemptible array, after one real pair has been timed.",
-   "note": "bundle scripts/array.slurm, Boltz-2 2.2.1 at seed 1 across 6 arms, 32 concurrent tasks on ckpt-all. ckpt requeues GPU jobs every 8-9 h whether or not anyone preempts them, so the runner is strided, skip-if-done and write-then-rename: a requeued task loses at most the batch in flight. One real pair is timed first and the whole manifest rescaled by measured/modelled before the array is let loose."
+   "status": "done",
+   "summary": "All 3,954 designed pairs co-folded with Boltz-2 as one preemptible array on 2026-12-20, with no failures.",
+   "note": "bundle scripts/array.slurm, Boltz-2 2.2.1 at seed 1 across 6 arms, 32 concurrent tasks on ckpt-all. ckpt requeues GPU jobs every 8-9 h whether or not anyone preempts them, so the runner is strided, skip-if-done and write-then-rename: a requeued task loses at most the batch in flight. One real pair was timed first, which caught a missing dependency; the manifest was not rescaled from it, so the GPU-hour figures here are still the unmeasured prior. The array ran on 2026-12-20 and all 3,954 pairs folded, with no failed runs and none needing the reduced-alignment fallback."
   },
   {
    "id": "6",
@@ -1428,11 +1428,8 @@
   "panel_held": 175,
   "all_vs_all": 3008344,
   "structures_done": 110,
-  "phases_done": 4,
+  "phases_done": 6,
   "phases": 8,
-  "in_progress": [
-   "Pair design and bundle",
-   "Co-folding campaign on ckpt"
-  ]
+  "in_progress": []
  }
 }
