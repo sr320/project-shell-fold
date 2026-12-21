@@ -1,0 +1,8 @@
+metric	family	auroc_vs_depth_matched_random	auroc_vs_shuffled	threshold_at_5pct_fpr	sensitivity	used_in_call
+interface_plddt	plddt	0.9914	0.9945	68.45	0.9375	1
+pdockq2	pae	0.9832	0.9299	0.01051	0.9375	1
+mean_plddt	plddt	0.9773	0.9696	78.02	0.9375	0
+iptm_groups	pae	0.9549	0.8594	0.5422	0.75	0
+iptm	pae	0.9497	0.8552	0.6031	0.75	0
+pdockq	descriptive	0.8937	0.9713	0.7419	0.5	0
+ipsae	pae	0.8781	0.8109	0.1666	0.8125	0

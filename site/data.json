@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-21T02:25:35+00:00",
- "commit": "b421b4f",
- "commit_date": "2026-12-20T07:11:35-08:00",
+ "generated_at": "2026-12-21T11:01:58+00:00",
+ "commit": "a68b276",
+ "commit_date": "2026-12-20T18:25:37-08:00",
  "repo_url": "https://github.com/sr320/project-shell-fold",
  "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-shell-fold",
  "gannet_available": true,
@@ -77,9 +77,9 @@
   {
    "id": "6",
    "title": "Calibration and calling",
-   "status": "not_started",
+   "status": "done",
    "summary": "Thresholds derived from this project's own control arms, then used to call interactions.",
-   "note": "bundle scripts/collect_metrics.py, then scripts/03_score_cofolds.py. Thresholds are derived against this project's own shuffled, random and POSITIVE control arms. The call rule takes one PAE-family metric and one pLDDT-family metric. pDockQ is never thresholded: it depends only on interface pLDDT and contact count, saturates at 0.742, and has scored its maximum on a shuffled control. Buried surface area likewise. Runs flagged oom_fallback used a shallower MSA and are excluded from calibration."
+   "note": "bundle scripts/collect_metrics.py, then scripts/03_score_cofolds.py. Thresholds are derived against this project's own shuffled, random and POSITIVE control arms. The call rule takes one PAE-family metric and one pLDDT-family metric. pDockQ is never thresholded: it depends only on interface pLDDT and contact count, saturates at 0.742, and has scored its maximum on a shuffled control. Buried surface area likewise. Runs flagged oom_fallback used a shallower MSA and are excluded from calibration. Scored on 2026-12-20 from all 3,954 seed-1 runs, none of them flagged. The random null is matched on alignment depth to the positive controls, not to each candidate arm, and the arms differ in depth, so the per-arm rates are not yet a like-for-like comparison."
   },
   {
    "id": "7",
@@ -1403,8 +1403,126 @@
   "total_gpu_hours": 227.3,
   "measured": false
  },
- "campaign": null,
- "calibration": null,
+ "campaign": {
+  "where": "local",
+  "arms": [
+   {
+    "arm": "P",
+    "label": "Positive control",
+    "pairs": 16,
+    "hits": 14,
+    "rate": 87.5,
+    "ci_lo": 68.75,
+    "ci_hi": 100.0
+   },
+   {
+    "arm": "F1",
+    "label": "Fold-matched",
+    "pairs": 1500,
+    "hits": 178,
+    "rate": 11.867,
+    "ci_lo": 7.678,
+    "ci_hi": 16.537
+   },
+   {
+    "arm": "F2",
+    "label": "Axis-matched",
+    "pairs": 1200,
+    "hits": 42,
+    "rate": 3.5,
+    "ci_lo": 2.367,
+    "ci_hi": 4.762
+   },
+   {
+    "arm": "R2",
+    "label": "Random panel sample",
+    "pairs": 300,
+    "hits": 8,
+    "rate": 2.667,
+    "ci_lo": 1.0,
+    "ci_hi": 4.673
+   },
+   {
+    "arm": "R1",
+    "label": "Random grid",
+    "pairs": 638,
+    "hits": 3,
+    "rate": 0.47,
+    "ci_lo": 0.0,
+    "ci_hi": 1.25
+   },
+   {
+    "arm": "C",
+    "label": "Shuffled control",
+    "pairs": 300,
+    "hits": 2,
+    "rate": 0.667,
+    "ci_lo": 0.0,
+    "ci_hi": 1.65
+   }
+  ]
+ },
+ "calibration": {
+  "where": "local",
+  "rows": [
+   {
+    "metric": "interface_plddt",
+    "auroc_random": 0.9914,
+    "auroc_shuffled": 0.9945,
+    "threshold": "68.45",
+    "sensitivity": 0.9375,
+    "used_in_call": true
+   },
+   {
+    "metric": "pdockq2",
+    "auroc_random": 0.9832,
+    "auroc_shuffled": 0.9299,
+    "threshold": "0.01051",
+    "sensitivity": 0.9375,
+    "used_in_call": true
+   },
+   {
+    "metric": "mean_plddt",
+    "auroc_random": 0.9773,
+    "auroc_shuffled": 0.9696,
+    "threshold": "78.02",
+    "sensitivity": 0.9375,
+    "used_in_call": false
+   },
+   {
+    "metric": "iptm_groups",
+    "auroc_random": 0.9549,
+    "auroc_shuffled": 0.8594,
+    "threshold": "0.5422",
+    "sensitivity": 0.75,
+    "used_in_call": false
+   },
+   {
+    "metric": "iptm",
+    "auroc_random": 0.9497,
+    "auroc_shuffled": 0.8552,
+    "threshold": "0.6031",
+    "sensitivity": 0.75,
+    "used_in_call": false
+   },
+   {
+    "metric": "pdockq",
+    "auroc_random": 0.8937,
+    "auroc_shuffled": 0.9713,
+    "threshold": "0.7419",
+    "sensitivity": 0.5,
+    "used_in_call": false
+   },
+   {
+    "metric": "ipsae",
+    "auroc_random": 0.8781,
+    "auroc_shuffled": 0.8109,
+    "threshold": "0.1666",
+    "sensitivity": 0.8125,
+    "used_in_call": false
+   }
+  ]
+ },
  "priming": null,
  "sources": [
   {
@@ -1428,7 +1546,7 @@
   "panel_held": 175,
   "all_vs_all": 3008344,
   "structures_done": 110,
-  "phases_done": 6,
+  "phases_done": 7,
   "phases": 8,
   "in_progress": []
  }

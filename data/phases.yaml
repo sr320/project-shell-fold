@@ -166,7 +166,7 @@ phases:
       with no failed runs and none needing the reduced-alignment fallback.
   - id: "6"
     title: Calibration and calling
-    status: not_started
+    status: done
     summary: >-
       Thresholds derived from this project's own control arms, then used to call
       interactions.
@@ -176,7 +176,10 @@ phases:
       rule takes one PAE-family metric and one pLDDT-family metric. pDockQ is never
       thresholded: it depends only on interface pLDDT and contact count, saturates at 0.742,
       and has scored its maximum on a shuffled control. Buried surface area likewise.
-      Runs flagged oom_fallback used a shallower MSA and are excluded from calibration.
+      Runs flagged oom_fallback used a shallower MSA and are excluded from calibration. Scored on
+      2026-12-20 from all {total_pairs} seed-1 runs, none of them flagged. The random null is
+      matched on alignment depth to the positive controls, not to each candidate arm, and
+      the arms differ in depth, so the per-arm rates are not yet a like-for-like comparison.
   - id: "7"
     title: Priming targets
     status: not_started
