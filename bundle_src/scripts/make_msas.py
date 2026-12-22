@@ -183,6 +183,14 @@ def main():
     todo = [c for c in wanted if c in seqs and not (msa_dir / f"{c}.a3m").exists()]
     print(f"{len(wanted)} chains wanted, {len(wanted) - len(todo)} already have an MSA, "
           f"{len(todo)} to fetch")
+
+    # The failures list describes THIS run, so clear it before starting. It used to be
+    # written only when there were failures and never removed, which left a finished
+    # bundle carrying the previous run's list -- and the "nothing to do" return below
+    # never reached the write at all, so a complete bundle still looked broken.
+    fail_tsv = bundle / "manifest" / "msa_failures.tsv"
+    fail_tsv.unlink(missing_ok=True)
+
     if not todo:
         print("nothing to do")
         return
@@ -210,8 +218,12 @@ def main():
     have = len(list(msa_dir.glob("*.a3m")))
     print(f"\n{have}/{len(wanted)} chains have an MSA")
     if failures:
-        (bundle / "manifest" / "msa_failures.tsv").write_text(
-            "chain_id\terror\n" + "".join(f"{c}\t{e}\n" for c, e in failures))
+        # Collapse whitespace in the error: it can embed a chunk of the server's reply,
+        # and a stray tab or newline in there would break the columns of this very file.
+        fail_tsv.parent.mkdir(parents=True, exist_ok=True)
+        fail_tsv.write_text(
+            "chain_id\terror\n"
+            + "".join(f"{c}\t{' '.join(str(e).split())}\n" for c, e in failures))
         print(f"{len(failures)} failed; listed in manifest/msa_failures.tsv. "
               "Re-run this script to retry only those.")
     if have < len(wanted):

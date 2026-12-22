@@ -28,6 +28,17 @@ from pathlib import Path
 
 OOM_MARKERS = ("out of memory", "CUDA out of memory", "torch.cuda.OutOfMemoryError")
 
+# Signs that boltz never ran at all, rather than that one pair was hard to fold.
+# An environment failure hits every run in the batch identically, so marking those
+# runs failed is the worst possible response: the markers are permanent and later
+# passes skip them, so the array drains to the end having folded nothing and exits 0.
+ENV_MARKERS = ("ModuleNotFoundError", "ImportError", "No such option", "no such option",
+               "command not found", "not found: boltz", "No module named",
+               "no CUDA-capable device", "CUDA driver", "cannot open shared object file")
+# Backstop for an environment failure whose wording is not in ENV_MARKERS: this many
+# consecutive batches that attempt work and land nothing is treated the same way.
+MAX_EMPTY_BATCHES = 3
+
 
 def rows(bundle):
     p = Path(bundle) / "manifest" / "run_list.tsv"
@@ -118,7 +129,7 @@ def main():
     for r in todo:
         by_seed.setdefault(r.get("seed", "1"), []).append(r)
 
-    n_ok = 0
+    n_ok, empty_streak = 0, 0
     for seed, group in by_seed.items():
         for i in range(0, len(group), a.batch):
             batch = group[i:i + a.batch]
@@ -129,6 +140,7 @@ def main():
             rc, log, landed = run_batch(bundle, batch, a.boltz, a.cache, seed)
             n_ok += len(landed)
             missing = [r for r in batch if not done(bundle, r["uid"])]
+            empty_streak = empty_streak + 1 if (missing and not landed) else 0
 
             if missing and any(m in log for m in OOM_MARKERS):
                 # Retry the stragglers one at a time with a shallower MSA, and FLAG
@@ -149,8 +161,27 @@ def main():
                         (bundle / "results" / "failed" / f"{r['uid']}.txt").write_text(
                             f"batch_rc={rc} retry_rc={rc2}\n{log2[-2000:]}\n")
             else:
-                # A hard failure gets a marker so later passes skip it; without this a
-                # poisoned run loops forever and the array never drains.
+                # Before blaming the runs, decide whether boltz ran at all. A broken
+                # environment fails every batch the same way, and a failed marker is
+                # forever: skip-if-done honours it on every later pass, so the whole
+                # array would drain "successfully" with nothing folded. Stop instead
+                # and leave these runs untouched for the next attempt.
+                if not landed and (any(m in log for m in ENV_MARKERS)
+                                   or empty_streak >= MAX_EMPTY_BATCHES):
+                    diag = bundle / "results" / "logs" / f"env_failure_task{a.task_id}.txt"
+                    diag.write_text(f"rc={rc}\nconsecutive_empty_batches={empty_streak}\n"
+                                    f"no failed markers were written for these runs\n\n"
+                                    f"{log[-4000:]}\n")
+                    why = ("the log reads as an environment failure"
+                           if any(m in log for m in ENV_MARKERS) else
+                           f"{empty_streak} consecutive batches landed nothing")
+                    print(f"ABORTING task {a.task_id}: {why}, which is not a per-run "
+                          f"failure. No runs were marked failed, so they stay eligible. "
+                          f"Fix the environment and resubmit; see {diag}",
+                          file=sys.stderr, flush=True)
+                    sys.exit(2)
+                # A genuine per-run failure gets a marker so later passes skip it;
+                # without this a poisoned run loops forever and the array never drains.
                 for r in missing:
                     (bundle / "results" / "failed" / f"{r['uid']}.txt").write_text(
                         f"rc={rc}\n{log[-2000:]}\n")
