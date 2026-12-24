@@ -315,15 +315,22 @@ def build_downstream(gannet_base, env):
     if rows:
         out["priming"] = {
             "where": where, "n": len(rows),
-            "pae_metric": rows[0].get("pae_metric", "ipSAE"),
+            # A table with no pae_metric column is the OLD format, whose best_ipsae
+            # column actually held pdockq2. Defaulting to "ipSAE" would restate exactly
+            # the mislabel this column was added to remove, so stay neutral.
+            "pae_metric": rows[0].get("pae_metric") or "PAE metric",
             "top": [{
                 "rank": i,
                 "viral_protein": r.get("viral_protein_id", ""), "orf": r.get("orf", ""),
+                "viral_label": r.get("viral_label", ""),
+                "replicate_seeds": r.get("replicate_seeds", ""),
                 "host_protein": r.get("host_protein_id", ""),
                 "host_product": r.get("host_product", ""),
                 "axis": r.get("axis", ""),
                 "direction": r.get("direction", ""),
-                "pae_value": num(r.get("best_pae", r.get("best_ipsae"))),
+                # `or`, not get's default: a present-but-empty best_pae must still
+                # fall back rather than become 0.0 and render as a measurement.
+                "pae_value": num(r.get("best_pae") or r.get("best_ipsae"), None),
                 "if_plddt": num(r.get("best_if_plddt")),
                 # None, not 0.0: an unreplicated pair rendered as "0%" would read as
                 # "failed every seed", the opposite of what is true.

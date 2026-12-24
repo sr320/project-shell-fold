@@ -246,8 +246,22 @@ def main():
     rep = defaultdict(list)
     rep_rows = [normalize_row(r, arm_of) for r in tsv(Path(a.seeds23))]
     rep_rows += [r for r in all_rows if (r.get("seed") or "1") != "1"]
+    seen_rep, n_ignored = set(), 0
     for r in rep_rows:
+        seed = str(r.get("seed", "")).strip()
+        # A replicate has to say which seed it is, and must not be seed 1. Without this
+        # check, handing the seeds23 file a copy of the seed-1 table reported every hit
+        # as "passed 2 of 2" -- replication nobody ran, which is the thing blanking the
+        # column was meant to prevent. The same (pair, seed) twice is counted once.
+        key3 = (r["viral_protein_id"], r["host_protein_id"], seed)
+        if seed in ("", "1") or key3 in seen_rep:
+            n_ignored += 1
+            continue
+        seen_rep.add(key3)
         rep[(r["viral_protein_id"], r["host_protein_id"])].append(is_hit(r))
+    if n_ignored:
+        print(f"ignored {n_ignored} replicate row(s): no seed, seed 1, or a repeat of a "
+              f"(pair, seed) already counted")
 
     with open(OUT / "arm_rates.tsv", "w") as fh:
         fh.write("arm\tpairs\thits\trate_pct\tci_lo\tci_hi\tviral_chains\n")
@@ -264,16 +278,21 @@ def main():
     n_untested = 0
     with open(OUT / "hits.tsv", "w") as fh:
         fh.write("arm\tviral_protein_id\thost_protein_id\t"
-                 f"{pae_m}\t{pl_m}\tbsa_reported_only\tseeds_passed\tseed_stable_pct\toom_fallback\n")
+                 f"{pae_m}\t{pl_m}\tbsa_reported_only\treplicate_seeds\tseed_stable_pct\toom_fallback\n")
         for r in metrics:
             if not is_hit(r):
                 continue
             key = (r["viral_protein_id"], r["host_protein_id"])
             extra = rep.get(key, [])
             if extra:
-                passed = 1 + sum(extra)
-                passed_s = str(passed)
-                stable_s = f"{100.0 * passed / (1 + len(extra)):.0f}"
+                # Over the REPLICATES ONLY. Counting the primary seed on both sides of
+                # the fraction put a floor of 33% under a pair that failed every
+                # replicate -- which then outranked a pair nobody had tested -- and made
+                # one passing replicate (2 of 2) read identically to two (3 of 3).
+                # Replicates alone: failing them all is 0, and the count sits beside the
+                # percentage so one replicate is not mistaken for two.
+                passed_s = str(len(extra))
+                stable_s = f"{100.0 * sum(extra) / len(extra):.0f}"
             else:
                 # No seed 2/3 row for this pair. Counting the primary seed as "1 of 1
                 # passed, 100% stable" states a replication result that nothing was done
@@ -286,7 +305,7 @@ def main():
                      f"{stable_s}\t{r.get('oom_fallback', 0)}\n")
 
     if n_untested:
-        print(f"{n_untested} hits have no seed 2/3 row: their seeds_passed and "
+        print(f"{n_untested} hits have no replicate seed: their replicate_seeds and "
               f"seed_stable_pct are blank, not 100. Re-fold those pairs at seeds 2 and 3 "
               f"and re-run this to fill them in.")
     print(f"wrote {OUT.relative_to(REPO)}/ — buried surface area is in the tables and in no rule")

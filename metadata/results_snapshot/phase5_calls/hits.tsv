@@ -1,4 +1,4 @@
-arm	viral_protein_id	host_protein_id	pdockq2	interface_plddt	bsa_reported_only	seeds_passed	seed_stable_pct	oom_fallback
+arm	viral_protein_id	host_protein_id	pdockq2	interface_plddt	bsa_reported_only	replicate_seeds	seed_stable_pct	oom_fallback
 C	YP_024586.1_merizo_v2_01	XP_034301991.2	0.01353	70.27				0
 C	YP_024631.1_merizo_v2_01	XP_034308300.2	0.02318	77.93				0
 F1	YP_024554.1_merizo_v2_01	XP_011429616.1	0.4255	86.8				0

@@ -681,10 +681,11 @@
       : `<div class="card scroll"><table><thead><tr><th class="num">#</th><th>Viral</th><th>Oyster partner</th>` +
         `<th>Axis</th><th>Reading</th><th class="num">${esc(PR.pae_metric || "PAE metric")}</th><th class="num">iface pLDDT</th>` +
         `<th class="num">Seed-stable</th><th class="note">Priming hypothesis</th></tr></thead><tbody>` +
-        PR.top.map((r) => `<tr><td class="num">${esc(r.rank)}</td><td class="acc">${esc(r.orf || r.viral_protein)}</td>` +
+        PR.top.map((r) => `<tr><td class="num">${esc(r.rank)}</td><td class="acc">${esc(r.viral_label || r.orf || r.viral_protein)}</td>` +
           `<td class="note">${esc(r.host_product)}</td><td><span class="tag">${esc(r.axis)}</span></td>` +
           `<td>${esc(r.direction)}</td><td class="num">${fmt(r.pae_value, 3)}</td><td class="num">${fmt(r.if_plddt, 1)}</td>` +
-          `<td class="num">${r.seed_stable == null ? "untested" : fmt(r.seed_stable, 0) + "%"}</td>` +
+          `<td class="num">${r.seed_stable == null ? "untested"
+             : fmt(r.seed_stable, 0) + "%" + (r.replicate_seeds ? ` of ${esc(r.replicate_seeds)}` : "")}</td>` +
           `<td class="note">${esc(r.hypothesis)}</td></tr>`).join("") +
         `</tbody></table></div><p class="lede" style="margin-top:8px">Top ${fmt(PR.top.length)} of ${fmt(PR.n)}, read from ${esc(PR.where)}. Predictions, not measurements.</p>`;
   });

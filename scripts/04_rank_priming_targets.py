@@ -98,6 +98,9 @@ def main():
         # while the triage table is keyed by the parent protein. Without the fallback
         # every domain row loses its ORF name and copy count.
         vrow = viral.get(v) or viral.get(v.split("_merizo")[0], {})
+        dom = v.split("_merizo")[1].rsplit("_", 1)[-1] if "_merizo" in v else ""
+        vlabel = (f"{vrow['orf']} dom {dom}" if vrow.get("orf") and dom
+                  else vrow.get("orf") or v)
         for h in group:
             host = panel.get(h["host_protein_id"], {})
             axes = [ax for ax in (host.get("axes") or "").split(",") if ax]
@@ -118,7 +121,10 @@ def main():
             # so the ranking never credits replication nobody did.
             raw_stable = str(h.get("seed_stable_pct", "")).strip()
             stable = num(raw_stable, None) if raw_stable else None
+            if stable is not None and stable != stable:   # NaN survives float()
+                stable = None
             stable_term = 0.0 if stable is None else stable / 100.0
+            n_rep = str(h.get("replicate_seeds", "")).strip()
             pl_val = num(h.get(pl_col))
             pl_norm = pl_val / 100.0 if pl_val > 1.0 else pl_val
             score = (num(h.get(pae_col)) * 2.0
@@ -141,10 +147,14 @@ def main():
                 # whichever PAE-family metric calibrated best, and on this campaign that
                 # was pdockq2, not ipSAE. A column headed "ipsae" holding pdockq2 numbers
                 # invites a reader to compare them against the wrong threshold.
+                # Merizo domains of one protein share an ORF name, so labelling a row
+                # with the ORF alone renders two different domains as the same row.
+                "viral_label": vlabel,
                 "pae_metric": pae_col,
                 "best_pae": h.get(pae_col, ""),
                 "best_if_plddt": h.get(pl_col, ""),
                 "seed_stable_pct": "untested" if stable is None else f"{stable:.0f}",
+                "replicate_seeds": n_rep,
                 "partners_for_this_viral_chain": len(group),
                 "priming_hypothesis": note,
                 "score": round(score, 3),
