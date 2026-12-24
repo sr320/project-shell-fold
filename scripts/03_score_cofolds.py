@@ -261,6 +261,7 @@ def main():
             fh.write(f"{arm}\t{len(rows)}\t{hits}\t{100.0*hits/len(rows):.3f}\t"
                      f"{lo:.3f}\t{hi:.3f}\t{chains}\n")
 
+    n_untested = 0
     with open(OUT / "hits.tsv", "w") as fh:
         fh.write("arm\tviral_protein_id\thost_protein_id\t"
                  f"{pae_m}\t{pl_m}\tbsa_reported_only\tseeds_passed\tseed_stable_pct\toom_fallback\n")
@@ -269,12 +270,25 @@ def main():
                 continue
             key = (r["viral_protein_id"], r["host_protein_id"])
             extra = rep.get(key, [])
-            passed = 1 + sum(extra)
-            stable = 100.0 * passed / (1 + len(extra))
+            if extra:
+                passed = 1 + sum(extra)
+                passed_s = str(passed)
+                stable_s = f"{100.0 * passed / (1 + len(extra)):.0f}"
+            else:
+                # No seed 2/3 row for this pair. Counting the primary seed as "1 of 1
+                # passed, 100% stable" states a replication result that nothing was done
+                # to earn, and it reads as a verified number on the dashboard. Leave both
+                # columns empty so a reader and the ranking script can tell it is untested.
+                passed_s = stable_s = ""
+                n_untested += 1
             fh.write(f"{r['arm']}\t{key[0]}\t{key[1]}\t{num(r.get(pae_m)):.4g}\t"
-                     f"{num(r.get(pl_m)):.4g}\t{r.get('buried_sasa','')}\t{passed}\t"
-                     f"{stable:.0f}\t{r.get('oom_fallback', 0)}\n")
+                     f"{num(r.get(pl_m)):.4g}\t{r.get('buried_sasa','')}\t{passed_s}\t"
+                     f"{stable_s}\t{r.get('oom_fallback', 0)}\n")
 
+    if n_untested:
+        print(f"{n_untested} hits have no seed 2/3 row: their seeds_passed and "
+              f"seed_stable_pct are blank, not 100. Re-fold those pairs at seeds 2 and 3 "
+              f"and re-run this to fill them in.")
     print(f"wrote {OUT.relative_to(REPO)}/ — buried surface area is in the tables and in no rule")
 
 

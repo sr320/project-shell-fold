@@ -94,7 +94,10 @@ def main():
 
     rows = []
     for v, group in by_chain.items():
-        vrow = viral.get(v, {})
+        # A hit's viral chain is often a Merizo domain, "YP_024644.1_merizo_v2_04",
+        # while the triage table is keyed by the parent protein. Without the fallback
+        # every domain row loses its ORF name and copy count.
+        vrow = viral.get(v) or viral.get(v.split("_merizo")[0], {})
         for h in group:
             host = panel.get(h["host_protein_id"], {})
             axes = [ax for ax in (host.get("axes") or "").split(",") if ax]
@@ -109,12 +112,18 @@ def main():
                     AXIS_READING.get(ax, ("unknown", "no", ""))[1], 0.0))
             direction, primable, note = AXIS_READING.get(
                 axis, ("unknown", "no", "axis not in the declared panel"))
-            stable = num(h.get("seed_stable_pct"))
+            # A blank seed_stable_pct means no replicate seed was run for this pair.
+            # num() would read that as 0.0, which is indistinguishable from a pair that
+            # replicated and failed; say "untested" instead and let the term drop out,
+            # so the ranking never credits replication nobody did.
+            raw_stable = str(h.get("seed_stable_pct", "")).strip()
+            stable = num(raw_stable, None) if raw_stable else None
+            stable_term = 0.0 if stable is None else stable / 100.0
             pl_val = num(h.get(pl_col))
             pl_norm = pl_val / 100.0 if pl_val > 1.0 else pl_val
             score = (num(h.get(pae_col)) * 2.0
                      + pl_norm
-                     + (stable / 100.0)
+                     + stable_term
                      + PRIMABLE_WEIGHT.get(primable, 0.2)
                      - (0.3 if len(group) > 15 else 0.0))   # promiscuity penalty
             rows.append({
@@ -128,9 +137,14 @@ def main():
                 "all_axes": ",".join(axes) if axes else "unassigned",
                 "direction": direction,
                 "primable": primable,
-                "best_ipsae": h.get(pae_col, ""),
+                # Name the metric rather than assuming it: 03_score_cofolds.py picks
+                # whichever PAE-family metric calibrated best, and on this campaign that
+                # was pdockq2, not ipSAE. A column headed "ipsae" holding pdockq2 numbers
+                # invites a reader to compare them against the wrong threshold.
+                "pae_metric": pae_col,
+                "best_pae": h.get(pae_col, ""),
                 "best_if_plddt": h.get(pl_col, ""),
-                "seed_stable_pct": h.get("seed_stable_pct", ""),
+                "seed_stable_pct": "untested" if stable is None else f"{stable:.0f}",
                 "partners_for_this_viral_chain": len(group),
                 "priming_hypothesis": note,
                 "score": round(score, 3),

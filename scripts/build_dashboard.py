@@ -315,6 +315,7 @@ def build_downstream(gannet_base, env):
     if rows:
         out["priming"] = {
             "where": where, "n": len(rows),
+            "pae_metric": rows[0].get("pae_metric", "ipSAE"),
             "top": [{
                 "rank": i,
                 "viral_protein": r.get("viral_protein_id", ""), "orf": r.get("orf", ""),
@@ -322,9 +323,11 @@ def build_downstream(gannet_base, env):
                 "host_product": r.get("host_product", ""),
                 "axis": r.get("axis", ""),
                 "direction": r.get("direction", ""),
-                "ipsae": num(r.get("best_ipsae")),
+                "pae_value": num(r.get("best_pae", r.get("best_ipsae"))),
                 "if_plddt": num(r.get("best_if_plddt")),
-                "seed_stable": num(r.get("seed_stable_pct")),
+                # None, not 0.0: an unreplicated pair rendered as "0%" would read as
+                # "failed every seed", the opposite of what is true.
+                "seed_stable": num(r.get("seed_stable_pct"), None),
                 "primable": r.get("primable", ""),
                 "hypothesis": r.get("priming_hypothesis", ""),
             } for i, r in enumerate(rows[:20], 1)],

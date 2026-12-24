@@ -182,15 +182,20 @@ phases:
       the arms differ in depth, so the per-arm rates are not yet a like-for-like comparison.
   - id: "7"
     title: Priming targets
-    status: not_started
+    status: done
     summary: >-
-      Each stable hit becomes a hypothesis a hatchery could act on, including reasons
-      not to prime an axis.
+      220 hypotheses ranked from the candidate hits, including four reasons not to prime
+      an axis. None is replicated yet.
     note: >-
-      scripts/04_rank_priming_targets.py. Each stable hit becomes a priming hypothesis: which
+      scripts/04_rank_priming_targets.py. Each hit becomes a priming hypothesis: which
       oyster axis the virus engages, whether that reads as suppression or dependence, and what
       a hatchery could do about it in seed or broodstock. A hit on an axis upstream of a
-      neutralised effector is a reason NOT to prime that axis, and those are recorded too.
+      neutralised effector is a reason NOT to prime that axis, and those are recorded too;
+      four rows are such counter-indications. Ranked on 2026-12-23 from the {total_pairs}-pair
+      campaign: 220 hypotheses over 51 viral chains, 136 of them on the ubiquitin axis and 45
+      on apoptosis. Every row reads "untested" for seed stability, because only seed 1 has
+      been folded; re-folding the hits at seeds 2 and 3 is what fills that column, and the
+      ranking gives no credit for replication until it does.
 open_decisions:
   - >-
     Whether to add OsHV-1 microvariant genomes alongside the NC_005881.2 reference. The
